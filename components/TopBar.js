@@ -9,7 +9,7 @@ export default function TopBar({ nick, children }) {
   return (
     <header className="top">
       <div className="wrap">
-        <Link href="/" className="brand"><i />Стратбук</Link>
+        <Link href="/" className="brand"><i />DNK <span className="muted" style={{ fontWeight: 600 }}>стратбук</span></Link>
         {children}
         <span className="sp" />
         {nick && <span className="muted small">{nick}</span>}

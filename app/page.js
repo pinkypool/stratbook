@@ -18,7 +18,7 @@ export default async function Home() {
     <>
       <TopBar nick={who?.nick} />
       <main className="wrap" style={{ padding: '32px 0 60px' }}>
-        <h1>Карты</h1>
+        <h1>DNK · карты</h1>
         <p className="muted" style={{ margin: '8px 0 24px' }}>
           Выбери карту: раскидки гранат со скринами и видео, стратки за T и CT.
         </p>

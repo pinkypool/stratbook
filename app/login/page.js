@@ -25,8 +25,8 @@ function LoginForm() {
 
   return (
     <form onSubmit={submit} className="card" style={{ padding: 24, display: 'grid', gap: 14, width: 'min(420px,100%)' }}>
-      <div className="brand"><i />Стратбук CS2</div>
-      <p className="muted" style={{ margin: 0 }}>Введи код команды. Ник будет подписан под твоими раскидками.</p>
+      <div className="brand" style={{ fontSize: 34 }}><i />DNK</div>
+      <p className="muted" style={{ margin: 0 }}>Стратбук команды DNK. Введи код команды — ник подпишется под твоими раскидками.</p>
       <label className="f">Ник
         <input value={nick} onChange={(e) => setNick(e.target.value)} placeholder="например, s1mple" autoComplete="nickname" />
       </label>
