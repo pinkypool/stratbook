@@ -3,10 +3,11 @@ import { useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
 import { NADES, STRAT_KINDS } from '@/lib/constants';
+import { TimelineEditor } from './Timeline';
 
-export default function StratForm({ map, base, lineups, initial, onClose, onSaved }) {
+export default function StratForm({ map, base, lineups, nicks = [], initial, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
-    map: map.id, side: 'T', kind: 'execute', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null,
+    map: map.id, side: 'T', kind: 'execute', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null, timeline: [],
     ...(initial || {}),
   }));
   const [q, setQ] = useState('');
@@ -23,7 +24,11 @@ export default function StratForm({ map, base, lineups, initial, onClose, onSave
     const r = await fetch(initial?.id ? `/api/strats/${initial.id}` : '/api/strats', {
       method: initial?.id ? 'PUT' : 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(f),
+      body: JSON.stringify({
+        ...f,
+        // гранаты из таймлайна тоже попадают в список гранат страты
+        lineup_ids: [...new Set([...(f.lineup_ids || []), ...(f.timeline || []).map((x) => x.lineup_id).filter(Boolean)])],
+      }),
     });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
@@ -52,9 +57,15 @@ export default function StratForm({ map, base, lineups, initial, onClose, onSave
           </select>
         </label>
       </div>
-      <label className="f">План раунда (по шагам, тайминги)
-        <textarea value={f.plan || ''} onChange={set('plan')} style={{ minHeight: 150 }}
-          placeholder={'1:55 — двое берут мид контроль\n1:35 — смоки на CT и окно\n1:30 — выход, трейд через…'} />
+      <TimelineEditor
+        value={f.timeline}
+        onChange={(v) => setF((p) => ({ ...p, timeline: v }))}
+        nicks={nicks}
+        lineups={lineups.filter((l) => l.side === f.side || l.side === 'ANY')}
+      />
+      <label className="f">План / заметки
+        <textarea value={f.plan || ''} onChange={set('plan')} style={{ minHeight: 90 }}
+          placeholder={'Общая идея, что делать если…'} />
       </label>
       <label className="f">Роли (кто что делает)
         <textarea value={f.roles || ''} onChange={set('roles')} placeholder={'Энтри — …\nСаппорт — кидает смок CT, флешка над…\nАВП — …'} />

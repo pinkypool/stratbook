@@ -5,6 +5,7 @@ import Modal from './Modal';
 import LineupForm from './LineupForm';
 import StratForm from './StratForm';
 import { Shot, Video } from './Media';
+import { TimelineView, Nick } from './Timeline';
 import { NADES, SIDES, STRAT_KINDS } from '@/lib/constants';
 import { mediaUrl } from '@/lib/upload';
 
@@ -26,6 +27,17 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const [edit, setEdit] = useState(null); // {type, item|null}
 
   const byId = useMemo(() => Object.fromEntries(lineups.map((l) => [l.id, l])), [lineups]);
+  const nicks = useMemo(() => {
+    const set = new Set();
+    strats.forEach((s) => (s.timeline || []).forEach((x) => x.who && set.add(x.who)));
+    lineups.forEach((l) => l.author && set.add(l.author));
+    try {
+      const m = document.cookie.match(/(?:^|; )sb_nick=([^;]*)/);
+      if (m) set.add(decodeURIComponent(decodeURIComponent(m[1])));
+    } catch {}
+    set.delete('player');
+    return [...set].sort();
+  }, [strats, lineups]);
   const ql = q.trim().toLowerCase();
   const match = (...xs) => !ql || xs.some((x) => (Array.isArray(x) ? x.join(' ') : x || '').toLowerCase().includes(ql));
 
@@ -33,7 +45,8 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
     (side === 'all' || l.side === side || l.side === 'ANY') &&
     (nade === 'all' || l.nade === nade) &&
     match(l.title, l.from_spot, l.to_spot, l.description, l.tags));
-  const shownS = strats.filter((s) => (side === 'all' || s.side === side) && match(s.name, s.plan, s.roles));
+  const shownS = strats.filter((s) => (side === 'all' || s.side === side) &&
+    match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${x.who || ''} ${x.action || ''}`)));
 
   async function remove(type, item) {
     const what = type === 'lineup' ? `раскидку «${item.title}»` : `страту «${item.name}»`;
@@ -104,6 +117,9 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
               <div className="ltags"><SideTag side={s.side} /><span className="tag">{STRAT_KINDS[s.kind] || s.kind}</span>
                 {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}</div>
               <h3>{s.name}</h3>
+              {(s.timeline || []).length > 0 && (
+                <div className="ltags">{[...new Set(s.timeline.map((x) => x.who).filter(Boolean))].map((w) => <Nick key={w} who={w} />)}</div>
+              )}
               {s.plan && <p className="muted small clamp">{s.plan}</p>}
             </button>
           ))}
@@ -137,6 +153,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           <button className="btn" onClick={() => setEdit({ type: 'strat', item: view.item })}>Редактировать</button>
         </>}>
           <div className="ltags"><SideTag side={view.item.side} /><span className="tag">{STRAT_KINDS[view.item.kind] || view.item.kind}</span></div>
+          <TimelineView timeline={view.item.timeline} lineupsById={byId} onOpenLineup={(l) => setView({ type: 'lineup', item: l })} />
           {view.item.plan && <section><h3>План</h3><p className="pre">{view.item.plan}</p></section>}
           {view.item.roles && <section><h3>Роли</h3><p className="pre">{view.item.roles}</p></section>}
           {view.item.lineup_ids?.length > 0 && (
@@ -160,7 +177,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
         <LineupForm map={map} base={mediaBase} initial={edit.item} onClose={() => setEdit(null)} onSaved={saved} />
       )}
       {edit?.type === 'strat' && (
-        <StratForm map={map} base={mediaBase} lineups={lineups} initial={edit.item} onClose={() => setEdit(null)} onSaved={saved} />
+        <StratForm map={map} base={mediaBase} lineups={lineups} nicks={nicks} initial={edit.item} onClose={() => setEdit(null)} onSaved={saved} />
       )}
 
       <style>{`
