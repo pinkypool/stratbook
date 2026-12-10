@@ -15,9 +15,13 @@ export default function TopBar({ nick, children }) {
         </Link>
         {children}
         <span className="sp" />
+        <Link href="/" className="navl">Карты</Link>
+        <Link href="/opponents" className="navl">Соперники</Link>
         {nick && <span className="muted small">{nick}</span>}
         <button className="btn ghost" onClick={logout}>Выйти</button>
       </div>
+      <style>{`.navl{font-weight:600;color:var(--mute);padding:6px 8px;border-radius:8px}.navl:hover{color:var(--ink);background:var(--panel2)}
+        @media(max-width:600px){.top .brand .muted,.top .small{display:none}}`}</style>
     </header>
   );
 }
