@@ -1,0 +1,83 @@
+'use client';
+import { useState } from 'react';
+import Modal from './Modal';
+import Uploader from './Uploader';
+import { NADES, STRAT_KINDS } from '@/lib/constants';
+
+export default function StratForm({ map, base, lineups, initial, onClose, onSaved }) {
+  const [f, setF] = useState(() => ({
+    map: map.id, side: 'T', kind: 'execute', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null,
+    ...(initial || {}),
+  }));
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (k) => (v) => setF((p) => ({ ...p, [k]: v?.target ? v.target.value : v }));
+  const toggle = (id) => setF((p) => ({
+    ...p, lineup_ids: p.lineup_ids.includes(id) ? p.lineup_ids.filter((x) => x !== id) : [...p.lineup_ids, id],
+  }));
+  const pick = lineups.filter((l) => (l.side === f.side || l.side === 'ANY') && (!q || l.title.toLowerCase().includes(q.toLowerCase())));
+
+  async function save() {
+    setBusy(true); setErr('');
+    const r = await fetch(initial?.id ? `/api/strats/${initial.id}` : '/api/strats', {
+      method: initial?.id ? 'PUT' : 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(f),
+    });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return setErr(j.error || 'Не сохранилось');
+    onSaved(j);
+  }
+
+  return (
+    <Modal
+      title={initial?.id ? 'Редактировать страту' : `Новая страта · ${map.name}`}
+      onClose={onClose}
+      footer={<>
+        {err && <span className="err" style={{ marginRight: 'auto', alignSelf: 'center' }}>{err}</span>}
+        <button className="btn ghost" onClick={onClose}>Отмена</button>
+        <button className="btn pri" onClick={save} disabled={busy || !f.name.trim()}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
+      </>}
+    >
+      <label className="f">Название<input value={f.name} onChange={set('name')} placeholder="Сплит B через мид" autoFocus /></label>
+      <div className="grid2">
+        <label className="f">Сторона
+          <select value={f.side} onChange={set('side')}><option value="T">T</option><option value="CT">CT</option></select>
+        </label>
+        <label className="f">Тип
+          <select value={f.kind} onChange={set('kind')}>
+            {Object.entries(STRAT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="f">План раунда (по шагам, тайминги)
+        <textarea value={f.plan || ''} onChange={set('plan')} style={{ minHeight: 150 }}
+          placeholder={'1:55 — двое берут мид контроль\n1:35 — смоки на CT и окно\n1:30 — выход, трейд через…'} />
+      </label>
+      <label className="f">Роли (кто что делает)
+        <textarea value={f.roles || ''} onChange={set('roles')} placeholder={'Энтри — …\nСаппорт — кидает смок CT, флешка над…\nАВП — …'} />
+      </label>
+      <div className="up-l muted small">Гранаты для этой страты ({f.lineup_ids.length} выбрано)</div>
+      {lineups.length === 0 ? (
+        <p className="muted small" style={{ margin: 0 }}>Сначала добавь раскидки на этой карте — потом их можно будет привязать.</p>
+      ) : (
+        <>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск раскидки" />
+          <div className="chips" style={{ maxHeight: 180, overflowY: 'auto' }}>
+            {pick.map((l) => (
+              <button type="button" key={l.id} className={`chip${f.lineup_ids.includes(l.id) ? ' on' : ''}`} onClick={() => toggle(l.id)}>
+                {NADES[l.nade]?.label} · {l.title}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="grid2">
+        <Uploader label="Схема / скрин радара" value={f.image} onChange={set('image')} map={map.id} base={base} />
+        <Uploader label="Видео (MP4 или ссылка)" value={f.video} onChange={set('video')} map={map.id} base={base} accept="video/mp4,video/webm,video/quicktime" allowLink />
+      </div>
+    </Modal>
+  );
+}
