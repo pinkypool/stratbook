@@ -44,7 +44,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const shownL = lineups.filter((l) =>
     (side === 'all' || l.side === side || l.side === 'ANY') &&
     (nade === 'all' || l.nade === nade) &&
-    match(l.title, l.from_spot, l.to_spot, l.description, l.tags));
+    match(l.title, l.from_spot, l.to_spot, l.description, l.tags, l.throw_type));
   const shownS = strats.filter((s) => (side === 'all' || s.side === side) &&
     match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${x.who || ''} ${x.action || ''}`)));
 
@@ -98,7 +98,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
               <button key={l.id} className="card lcard" onClick={() => setView({ type: 'lineup', item: l })}>
                 {thumb ? <img src={thumb} alt="" loading="lazy" /> : <div className="noimg">нет скрина</div>}
                 <div className="lbody">
-                  <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.video && <span className="tag">▶ видео</span>}</div>
+                  <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.throw_type && <span className="tag">{l.throw_type}</span>}{l.video && <span className="tag">▶ видео</span>}</div>
                   <h3>{l.title}</h3>
                   {(l.from_spot || l.to_spot) && <div className="muted small">{l.from_spot || '?'} → {l.to_spot || '?'}</div>}
                 </div>

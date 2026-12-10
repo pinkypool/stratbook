@@ -2,11 +2,11 @@
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { NADES, SIDES, THROWS } from '@/lib/constants';
+import { NADES, SIDES, THROW_BUTTONS, THROW_MOVES, splitThrow, joinThrow } from '@/lib/constants';
 import { uploadFile } from '@/lib/upload';
 
 const blank = (map) => ({
-  map, side: 'T', nade: 'smoke', title: '', from_spot: '', to_spot: '', throw_type: THROWS[0],
+  map, side: 'T', nade: 'smoke', title: '', from_spot: '', to_spot: '', throw_type: 'ЛКМ · Стоя',
   description: '', pos_img: null, aim_img: null, result_img: null, video: null, tags: [],
 });
 
@@ -60,7 +60,7 @@ export default function LineupForm({ map, base, initial, onClose, onSaved }) {
       <label className="f">Название
         <input value={f.title} onChange={set('title')} placeholder="Смок окна с T-спавна" autoFocus />
       </label>
-      <div className="grid3">
+      <div className="grid2">
         <label className="f">Граната
           <select value={f.nade} onChange={set('nade')}>
             {Object.entries(NADES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -71,11 +71,8 @@ export default function LineupForm({ map, base, initial, onClose, onSaved }) {
             {Object.entries(SIDES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <label className="f">Бросок
-          <input list="throws" value={f.throw_type || ''} onChange={set('throw_type')} />
-          <datalist id="throws">{THROWS.map((t) => <option key={t} value={t} />)}</datalist>
-        </label>
       </div>
+      <ThrowPicker value={f.throw_type} onChange={set('throw_type')} />
       <div className="grid2">
         <label className="f">Откуда кидаем<input value={f.from_spot || ''} onChange={set('from_spot')} placeholder="T-спавн, угол у ящика" /></label>
         <label className="f">Куда летит<input value={f.to_spot || ''} onChange={set('to_spot')} placeholder="Окно / Window" /></label>
@@ -94,5 +91,30 @@ export default function LineupForm({ map, base, initial, onClose, onSaved }) {
         <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="выход на A, one-way, обязательная" />
       </label>
     </Modal>
+  );
+}
+
+function ThrowPicker({ value, onChange }) {
+  const { btn, move } = splitThrow(value);
+  const pick = (b, m) => onChange(joinThrow(b, m));
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <div className="muted small">Бросок</div>
+      <div className="chips">
+        {THROW_BUTTONS.map((b) => (
+          <button type="button" key={b} className={`chip${btn === b ? ' on' : ''}`} onClick={() => pick(b, move)}>{b}</button>
+        ))}
+      </div>
+      <div className="chips">
+        {THROW_MOVES.map((m) => (
+          <button type="button" key={m} className={`chip${move === m ? ' on' : ''}`} onClick={() => pick(btn, m)}>{m}</button>
+        ))}
+      </div>
+      <input
+        value={move && !THROW_MOVES.includes(move) ? move : ''}
+        onChange={(e) => pick(btn, e.target.value || null)}
+        placeholder="…или своё: например, «A + jumpthrow, отпустить на верхней точке»"
+      />
+    </div>
   );
 }
