@@ -18,7 +18,8 @@ export default async function Home() {
     <>
       <TopBar nick={who?.nick} />
       <main className="wrap" style={{ padding: '32px 0 60px' }}>
-        <h1>DNK · карты</h1>
+        <img src="/logo.png" alt="DNK Game Hub" style={{ width: 'min(300px, 70vw)', height: 'auto', display: 'block', marginBottom: 22 }} />
+        <h1>Карты</h1>
         <p className="muted" style={{ margin: '8px 0 24px' }}>
           Выбери карту: раскидки гранат со скринами и видео, стратки за T и CT.
         </p>

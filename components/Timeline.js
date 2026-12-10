@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { NADES, nickColor, sortTimeline } from '@/lib/constants';
+import { NADES, ROSTER, nickColor, sortTimeline } from '@/lib/constants';
 
 export function Nick({ who }) {
   if (!who) return <span className="nick" style={{ '--nc': '#8d98a8' }}>все</span>;
@@ -51,6 +51,7 @@ export function TimelineView({ timeline, lineupsById, onOpenLineup }) {
 export function TimelineEditor({ value, onChange, nicks, lineups }) {
   const rows = value || [];
   const upd = (i, k, v) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const people = [...new Set([...ROSTER, ...nicks.filter((n) => n !== 'гость'), ...rows.map((r) => r.who).filter(Boolean)])];
   const add = () => {
     const last = rows[rows.length - 1];
     onChange([...rows, { t: '', who: last?.who || '', action: '', lineup_id: null }]);
@@ -58,11 +59,13 @@ export function TimelineEditor({ value, onChange, nicks, lineups }) {
   return (
     <div className="tle">
       <div className="muted small">Тайминги: кто, когда и что делает. Таймер раунда идёт с 1:55 вниз, после плента пиши «+0:10».</div>
-      <datalist id="nicks">{nicks.map((n) => <option key={n} value={n} />)}</datalist>
       {rows.map((r, i) => (
         <div className="tle-row" key={i}>
           <input className="tle-t" value={r.t || ''} onChange={(e) => upd(i, 't', e.target.value)} placeholder="1:45" inputMode="numeric" aria-label="Время" />
-          <input className="tle-w" value={r.who || ''} onChange={(e) => upd(i, 'who', e.target.value)} placeholder="ник" list="nicks" aria-label="Игрок" />
+          <select className="tle-w" value={r.who || ''} onChange={(e) => upd(i, 'who', e.target.value)} aria-label="Игрок">
+            <option value="">все</option>
+            {people.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
           <input className="tle-a" value={r.action || ''} onChange={(e) => upd(i, 'action', e.target.value)} placeholder="смок в CT" aria-label="Действие" />
           <select className="tle-l" value={r.lineup_id || ''} onChange={(e) => upd(i, 'lineup_id', e.target.value || null)} aria-label="Раскидка">
             <option value="">— без раскидки —</option>

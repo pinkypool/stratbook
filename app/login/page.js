@@ -1,6 +1,7 @@
 'use client';
 import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { ROSTER } from '@/lib/constants';
 
 function LoginForm() {
   const sp = useSearchParams();
@@ -25,10 +26,14 @@ function LoginForm() {
 
   return (
     <form onSubmit={submit} className="card" style={{ padding: 24, display: 'grid', gap: 14, width: 'min(420px,100%)' }}>
-      <div className="brand" style={{ fontSize: 34 }}><i />DNK</div>
-      <p className="muted" style={{ margin: 0 }}>Стратбук команды DNK. Введи код команды — ник подпишется под твоими раскидками.</p>
+      <img src="/logo.png" alt="DNK Game Hub" style={{ width: 'min(260px, 80%)', height: 'auto', justifySelf: 'center', margin: '6px 0 4px' }} />
+      <p className="muted" style={{ margin: 0, textAlign: 'center' }}>Стратбук команды DNK. Выбери ник и введи код команды.</p>
       <label className="f">Ник
-        <input value={nick} onChange={(e) => setNick(e.target.value)} placeholder="например, s1mple" autoComplete="nickname" />
+        <select value={nick} onChange={(e) => setNick(e.target.value)} required>
+          <option value="" disabled>— выбери себя —</option>
+          {ROSTER.map((n) => <option key={n} value={n}>{n}</option>)}
+          <option value="гость">гость / тренер</option>
+        </select>
       </label>
       <label className="f">Код команды
         <input type="password" value={code} onChange={(e) => setCode(e.target.value)} required autoComplete="current-password" />

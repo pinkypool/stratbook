@@ -9,7 +9,10 @@ export default function TopBar({ nick, children }) {
   return (
     <header className="top">
       <div className="wrap">
-        <Link href="/" className="brand"><i />DNK <span className="muted" style={{ fontWeight: 600 }}>стратбук</span></Link>
+        <Link href="/" className="brand" aria-label="DNK — на главную">
+          <img src="/logo.png" alt="DNK Game Hub" style={{ height: 30, width: 'auto', display: 'block' }} />
+          <span className="muted" style={{ fontWeight: 600 }}>стратбук</span>
+        </Link>
         {children}
         <span className="sp" />
         {nick && <span className="muted small">{nick}</span>}
