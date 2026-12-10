@@ -62,10 +62,14 @@ export function TimelineEditor({ value, onChange, nicks, lineups }) {
       {rows.map((r, i) => (
         <div className="tle-row" key={i}>
           <input className="tle-t" value={r.t || ''} onChange={(e) => upd(i, 't', e.target.value)} placeholder="1:45" inputMode="numeric" aria-label="Время" />
-          <select className="tle-w" value={r.who || ''} onChange={(e) => upd(i, 'who', e.target.value)} aria-label="Игрок">
-            <option value="">все</option>
-            {people.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          <div className="tle-w chips" role="radiogroup" aria-label="Игрок">
+            {['', ...people].map((n) => (
+              <button type="button" key={n || 'all'} role="radio" aria-checked={(r.who || '') === n}
+                className={`chip tchip${(r.who || '') === n ? ' on' : ''}`}
+                style={n ? { '--cc': nickColor(n) } : undefined}
+                onClick={() => upd(i, 'who', n)}>{n || 'все'}</button>
+            ))}
+          </div>
           <input className="tle-a" value={r.action || ''} onChange={(e) => upd(i, 'action', e.target.value)} placeholder="смок в CT" aria-label="Действие" />
           <select className="tle-l" value={r.lineup_id || ''} onChange={(e) => upd(i, 'lineup_id', e.target.value || null)} aria-label="Раскидка">
             <option value="">— без раскидки —</option>
@@ -80,10 +84,12 @@ export function TimelineEditor({ value, onChange, nicks, lineups }) {
       <button type="button" className="btn" onClick={add} style={{ justifySelf: 'start' }}>+ Шаг</button>
       <style>{`
         .tle{display:grid;gap:8px}
-        .tle-row{display:grid;grid-template-columns:78px 130px minmax(0,1fr) minmax(0,220px) auto;gap:6px;align-items:center}
+        .tle-row{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+        .tle-w{grid-column:2/3}.tle-a{grid-column:1/3}.tle-l{grid-column:1/3}.tle-b{grid-row:1;grid-column:3}
+        .tchip{min-height:32px;padding:4px 10px;font-size:13px}
+        .tchip[style]{color:var(--cc)}.tchip[style].on{background:var(--cc);border-color:var(--cc);color:#0d1015}
         .tle-b{display:flex;gap:2px}.tle-b .btn{padding:0 10px}
-        @media(max-width:760px){.tle-row{grid-template-columns:70px minmax(0,1fr) auto;padding-bottom:10px;border-bottom:1px solid var(--line)}
-          .tle-a,.tle-l{grid-column:1/-1}.tle-b{grid-row:1;grid-column:3}}
+        @media(max-width:600px){.tle-w{grid-column:1/-1;grid-row:2}.tle-a,.tle-l{grid-column:1/-1}}
       `}</style>
     </div>
   );

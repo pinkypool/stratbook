@@ -44,7 +44,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const shownL = lineups.filter((l) =>
     (side === 'all' || l.side === side || l.side === 'ANY') &&
     (nade === 'all' || l.nade === nade) &&
-    match(l.title, l.from_spot, l.to_spot, l.description, l.tags, l.throw_type));
+    match(l.title, l.from_spot, l.to_spot, l.pos_note, l.aim_note, l.result_note, l.description, l.tags, l.throw_type));
   const shownS = strats.filter((s) => (side === 'all' || s.side === side) &&
     match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${x.who || ''} ${x.action || ''}`)));
 
@@ -73,14 +73,16 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск: окно, A-сайт, тег…" style={{ maxWidth: 320 }} />
         <div className="chips">
           {['all', 'T', 'CT'].map((s) => (
-            <button key={s} className={`chip${side === s ? ' on' : ''}`} onClick={() => setSide(s)}>{s === 'all' ? 'Все стороны' : s}</button>
+            <button key={s} className={`chip fch${side === s ? ' on' : ''}`} style={s === 'all' ? undefined : { '--cc': s === 'T' ? '#ff8a1f' : '#5ea8f0' }} onClick={() => setSide(s)}>{s === 'all' ? 'Все стороны' : s}</button>
           ))}
         </div>
         {tab === 'lineups' && (
           <div className="chips">
             <button className={`chip${nade === 'all' ? ' on' : ''}`} onClick={() => setNade('all')}>Все гранаты</button>
             {Object.entries(NADES).map(([k, v]) => (
-              <button key={k} className={`chip${nade === k ? ' on' : ''}`} onClick={() => setNade(k)}>{v.label}</button>
+              <button key={k} className={`chip fch${nade === k ? ' on' : ''}`} style={{ '--cc': v.color }} onClick={() => setNade(k)}>
+                <span className="fdot" />{v.label}
+              </button>
             ))}
           </div>
         )}
@@ -100,7 +102,6 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
                 <div className="lbody">
                   <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.throw_type && <span className="tag">{l.throw_type}</span>}{l.video && <span className="tag">▶ видео</span>}</div>
                   <h3>{l.title}</h3>
-                  {(l.from_spot || l.to_spot) && <div className="muted small">{l.from_spot || '?'} → {l.to_spot || '?'}</div>}
                 </div>
               </button>
             );
@@ -135,11 +136,10 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           <div className="ltags"><NadeTag nade={view.item.nade} /><SideTag side={view.item.side} />
             {view.item.throw_type && <span className="tag">{view.item.throw_type}</span>}
             {(view.item.tags || []).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
-          {(view.item.from_spot || view.item.to_spot) && <div><b>{view.item.from_spot || '?'}</b> → <b>{view.item.to_spot || '?'}</b></div>}
           <div className="grid3">
-            <Shot base={mediaBase} path={view.item.pos_img} label="1. Где встать" />
-            <Shot base={mediaBase} path={view.item.aim_img} label="2. Куда целиться" />
-            <Shot base={mediaBase} path={view.item.result_img} label="3. Результат" />
+            <Shot base={mediaBase} path={view.item.pos_img} label="1. Где встать" note={view.item.pos_note} />
+            <Shot base={mediaBase} path={view.item.aim_img} label="2. Куда целиться" note={view.item.aim_note} />
+            <Shot base={mediaBase} path={view.item.result_img} label="3. Результат" note={view.item.result_note} />
           </div>
           <Video base={mediaBase} path={view.item.video} />
           {view.item.description && <p className="pre">{view.item.description}</p>}
@@ -182,6 +182,8 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
 
       <style>{`
         .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+        .fch[style]{display:inline-flex;align-items:center;gap:6px}.fdot{width:9px;height:9px;border-radius:50%;background:var(--cc)}
+        .fch[style].on{background:var(--cc);border-color:var(--cc);color:#0d1015}.fch[style].on .fdot{background:#0d1015}
         .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
         .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
         .lcard,.scard{appearance:none;text-align:left;color:inherit;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;transition:border-color .15s}

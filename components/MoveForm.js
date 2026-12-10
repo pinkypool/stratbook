@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { MAPS, MOVE_KINDS } from '@/lib/constants';
+import { MAPS, MOVE_KINDS, SIDE_OPTS } from '@/lib/constants';
+import ChipPick from './ChipPick';
 
 export default function MoveForm({ opp, base, initial, defaults, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
@@ -40,24 +41,9 @@ export default function MoveForm({ opp, base, initial, defaults, onClose, onSave
       <label className="f">Что делают (коротко)
         <input value={f.title} onChange={set('title')} placeholder="Раш B после выигранной пистолетки" autoFocus />
       </label>
-      <div className="grid3">
-        <label className="f">Карта
-          <select value={f.map} onChange={set('map')}>
-            <option value="any">Любая карта</option>
-            {MAPS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </label>
-        <label className="f">Сторона
-          <select value={f.side} onChange={set('side')}>
-            <option value="T">T</option><option value="CT">CT</option><option value="ANY">Обе</option>
-          </select>
-        </label>
-        <label className="f">Тип
-          <select value={f.kind} onChange={set('kind')}>
-            {Object.entries(MOVE_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
-      </div>
+      <ChipPick label="Карта" options={[{ value: 'any', label: 'Любая' }, ...MAPS.map((m) => ({ value: m.id, label: m.name, color: m.color }))]} value={f.map} onChange={set('map')} />
+      <ChipPick label="Сторона" options={[...SIDE_OPTS, { value: 'ANY', label: 'Обе', color: '#c9ced6' }]} value={f.side} onChange={set('side')} />
+      <ChipPick label="Тип" options={Object.entries(MOVE_KINDS).map(([k, v]) => ({ value: k, label: v }))} value={f.kind} onChange={set('kind')} />
       {(opp.players || []).length > 0 && (
         <div style={{ display: 'grid', gap: 6 }}>
           <div className="muted small">Кто из игроков (необязательно)</div>

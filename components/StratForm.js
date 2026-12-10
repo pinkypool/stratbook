@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { NADES, STRAT_KINDS } from '@/lib/constants';
+import { NADES, STRAT_KINDS, SIDE_OPTS } from '@/lib/constants';
+import ChipPick from './ChipPick';
 import { TimelineEditor } from './Timeline';
 
 export default function StratForm({ map, base, lineups, nicks = [], initial, onClose, onSaved }) {
@@ -47,16 +48,8 @@ export default function StratForm({ map, base, lineups, nicks = [], initial, onC
       </>}
     >
       <label className="f">Название<input value={f.name} onChange={set('name')} placeholder="Сплит B через мид" autoFocus /></label>
-      <div className="grid2">
-        <label className="f">Сторона
-          <select value={f.side} onChange={set('side')}><option value="T">T</option><option value="CT">CT</option></select>
-        </label>
-        <label className="f">Тип
-          <select value={f.kind} onChange={set('kind')}>
-            {Object.entries(STRAT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
-      </div>
+      <ChipPick label="Сторона" options={SIDE_OPTS} value={f.side} onChange={set('side')} />
+      <ChipPick label="Тип" options={Object.entries(STRAT_KINDS).map(([k, v]) => ({ value: k, label: v }))} value={f.kind} onChange={set('kind')} />
       <TimelineEditor
         value={f.timeline}
         onChange={(v) => setF((p) => ({ ...p, timeline: v }))}

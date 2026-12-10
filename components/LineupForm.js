@@ -2,12 +2,13 @@
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { NADES, SIDES, THROW_BUTTONS, THROW_MOVES, splitThrow, joinThrow } from '@/lib/constants';
+import { SIDE_OPTS, NADE_OPTS, THROW_BUTTONS, THROW_MOVES, splitThrow, joinThrow } from '@/lib/constants';
+import ChipPick from './ChipPick';
 import { uploadFile } from '@/lib/upload';
 
 const blank = (map) => ({
   map, side: 'T', nade: 'smoke', title: '', from_spot: '', to_spot: '', throw_type: 'ЛКМ · Стоя',
-  description: '', pos_img: null, aim_img: null, result_img: null, video: null, tags: [],
+  description: '', pos_img: null, aim_img: null, result_img: null, pos_note: '', aim_note: '', result_note: '', video: null, tags: [],
 });
 
 export default function LineupForm({ map, base, initial, onClose, onSaved }) {
@@ -60,33 +61,29 @@ export default function LineupForm({ map, base, initial, onClose, onSaved }) {
       <label className="f">Название
         <input value={f.title} onChange={set('title')} placeholder="Смок окна с T-спавна" autoFocus />
       </label>
-      <div className="grid2">
-        <label className="f">Граната
-          <select value={f.nade} onChange={set('nade')}>
-            {Object.entries(NADES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </select>
-        </label>
-        <label className="f">Сторона
-          <select value={f.side} onChange={set('side')}>
-            {Object.entries(SIDES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
-      </div>
+      <ChipPick label="Граната" options={NADE_OPTS()} value={f.nade} onChange={set('nade')} />
+      <ChipPick label="Сторона" options={[...SIDE_OPTS, { value: 'ANY', label: 'Обе', color: '#c9ced6' }]} value={f.side} onChange={set('side')} />
       <ThrowPicker value={f.throw_type} onChange={set('throw_type')} />
-      <div className="grid2">
-        <label className="f">Откуда кидаем<input value={f.from_spot || ''} onChange={set('from_spot')} placeholder="T-спавн, угол у ящика" /></label>
-        <label className="f">Куда летит<input value={f.to_spot || ''} onChange={set('to_spot')} placeholder="Окно / Window" /></label>
-      </div>
       <p className="muted small" style={{ margin: 0 }}>Скрины: жми Ctrl+V где угодно в форме — встанет в первый пустой слот.</p>
       <div className="grid3">
-        <Uploader label="1. Где встать" value={f.pos_img} onChange={set('pos_img')} map={map.id} base={base} />
-        <Uploader label="2. Куда целиться" value={f.aim_img} onChange={set('aim_img')} map={map.id} base={base} />
-        <Uploader label="3. Результат" value={f.result_img} onChange={set('result_img')} map={map.id} base={base} />
+        <div className="shotcol">
+          <Uploader label="1. Где встать" value={f.pos_img} onChange={set('pos_img')} map={map.id} base={base} />
+          <input value={f.pos_note || ''} onChange={set('pos_note')} placeholder="в угол у ящика, ноги к стене" aria-label="Комментарий к позиции" />
+        </div>
+        <div className="shotcol">
+          <Uploader label="2. Куда целиться" value={f.aim_img} onChange={set('aim_img')} map={map.id} base={base} />
+          <input value={f.aim_note || ''} onChange={set('aim_note')} placeholder="прицел в верх антенны" aria-label="Комментарий к прицелу" />
+        </div>
+        <div className="shotcol">
+          <Uploader label="3. Результат" value={f.result_img} onChange={set('result_img')} map={map.id} base={base} />
+          <input value={f.result_note || ''} onChange={set('result_note')} placeholder="закрывает окно полностью" aria-label="Комментарий к результату" />
+        </div>
       </div>
       <Uploader label="Видео (MP4 до 50 МБ или ссылка)" value={f.video} onChange={set('video')} map={map.id} base={base} accept="video/mp4,video/webm,video/quicktime" allowLink />
-      <label className="f">Описание / тайминги
+      <label className="f">Общий комментарий / тайминги
         <textarea value={f.description || ''} onChange={set('description')} placeholder="Кидать на 1:50, сразу после флешки от второго…" />
       </label>
+      <style>{`.shotcol{display:grid;gap:6px;align-content:start}`}</style>
       <label className="f">Теги через запятую
         <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="выход на A, one-way, обязательная" />
       </label>
