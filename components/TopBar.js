@@ -17,6 +17,7 @@ export default function TopBar({ nick, children }) {
         <span className="sp" />
         <Link href="/" className="navl">Карты</Link>
         <Link href="/opponents" className="navl">Соперники</Link>
+        <Link href="/team" className="navl">Состав</Link>
         {nick && <span className="muted small">{nick}</span>}
         <button className="btn ghost" onClick={logout}>Выйти</button>
       </div>
