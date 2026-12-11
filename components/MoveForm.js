@@ -46,7 +46,7 @@ export default function MoveForm({ opp, base, initial, defaults, onClose, onSave
         <button className="btn pri" onClick={save} disabled={busy || (custom && !f.title.trim())}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
       </>}
     >
-      <ChipPick label="Раунд" options={Object.entries(OPP_ROUNDS).map(([k, v]) => ({ value: k, label: k === 'custom' ? '✏️ Своё название' : v.label, color: v.color }))}
+      <ChipPick label="Раунд" options={Object.entries(OPP_ROUNDS).map(([k, v]) => ({ value: k, label: k === 'custom' ? 'Своё название' : v.label, color: v.color }))}
         value={f.economy} onChange={set('economy')} />
       <label className="f">{custom ? 'Название раунда или мува' : 'Название (необязательно)'}
         <input value={f.title} onChange={set('title')} autoFocus={custom}
@@ -59,7 +59,7 @@ export default function MoveForm({ opp, base, initial, defaults, onClose, onSave
           placeholder={ct ? 'Стоят 2-1-2, AWP на миде, на пистолетке один пушит…' : 'Идут 5 на B через апсы, флешка над, Deagle у энтри…'} />
       </label>
       <label className="f" style={{ borderLeft: `3px solid var(--${ct ? 't' : 'ct'})`, paddingLeft: 10 }}>
-        {ct ? '⚔ Наш ответ: как ломать (мы за T)' : '🛡 Наш ответ: как дефать (мы за CT)'}
+        {ct ? 'Наш ответ: как ломать (мы за T)' : 'Наш ответ: как дефать (мы за CT)'}
         <textarea value={f.counter || ''} onChange={set('counter')} style={{ minHeight: 100 }}
           placeholder={ct ? 'Идём на B — там двое, флешки через…' : 'Стакаем B 3 игрока, молик на выход апсов…'} />
       </label>

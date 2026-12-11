@@ -24,12 +24,12 @@ function MoveCard({ x, onOpen }) {
       <div className="ltags">
         <EcoTag eco={x.economy} />
         {x.map === 'any' && <span className="tag">любая карта</span>}
-        {(x.video || x.image) && <span className="tag">📎</span>}
+        {(x.video || x.image) && <span className="tag">вложение</span>}
       </div>
       <h3>{x.title}</h3>
       {x.what && <div className="small clamp2">{x.what}</div>}
       <div className={`small ans ans-${ct ? 'CT' : 'T'}`}>
-        <b>{ct ? '⚔ Как ломать:' : '🛡 Как дефать:'}</b> {x.counter || <span className="muted">ещё не придумали</span>}
+        <b>{ct ? 'Как ломать:' : 'Как дефать:'}</b> {x.counter || <span className="muted">ещё не придумали</span>}
       </div>
     </button>
   );
@@ -124,7 +124,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
               {p.veto_notes && <div className="pre small">{p.veto_notes}</div>}
             </section>
             <section className="card ob ob-acc">
-              <div className="ob-h"><h3>🎯 Наш план</h3><button className="btn ghost small" onClick={() => setEdit({ type: 'plan' })}>Изменить</button></div>
+              <div className="ob-h"><h3>Наш план</h3><button className="btn ghost small" onClick={() => setEdit({ type: 'plan' })}>Изменить</button></div>
               <div className="pb-row"><span className="lbl">Баним</span><MapChips ids={p.our_bans || []} empty="—" /></div>
               <div className="pb-row"><span className="lbl">Пикаем</span><MapChips ids={p.our_picks || []} empty="—" /></div>
               {p.gameplan ? <div className="pre">{p.gameplan}</div> : <div className="muted small">Что банить, что пикать, как играть против них.</div>}
@@ -244,7 +244,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
           </div>
           {view.what && <section><h3>Заметка</h3><p className="pre">{view.what}</p></section>}
           <section className={`ansbox ans-${view.side === 'CT' ? 'CT' : 'T'}`}>
-            <h3>{view.side === 'CT' ? '⚔ Наш ответ: как ломать (мы за T)' : '🛡 Наш ответ: как дефать (мы за CT)'}</h3>
+            <h3>{view.side === 'CT' ? 'Наш ответ: как ломать (мы за T)' : 'Наш ответ: как дефать (мы за CT)'}</h3>
             {view.counter ? <p className="pre">{view.counter}</p> : <p className="muted">Ещё не придумали — нажми «Редактировать».</p>}
           </section>
           {view.image && <Shot base={mediaBase} path={view.image} label="Скрин" />}

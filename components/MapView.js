@@ -186,7 +186,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
                 <button key={l.id} className="card lcard" style={{ '--nc': NADES[l.nade]?.color }} onClick={() => setStack([{ type: 'lineup', id: l.id }])}>
                   {thumb ? <img src={thumb} alt="" loading="lazy" /> : <div className="noimg">нет скрина</div>}
                   <div className="lbody">
-                    <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.video && <span className="tag">▶ видео</span>}</div>
+                    <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.video && <span className="tag">видео</span>}</div>
                     <h3>{l.title}</h3>
                     {l.throw_type && <div className="muted small">{l.throw_type}</div>}
                   </div>

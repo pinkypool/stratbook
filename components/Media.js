@@ -51,7 +51,7 @@ export function Video({ base, path }) {
     if (e) return <iframe src={e} style={box} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen title="Видео" />;
   }
   return (
-    <a className="btn" href={src} target="_blank" rel="noreferrer">▶ Открыть видео ({new URL(src).hostname})</a>
+    <a className="btn" href={src} target="_blank" rel="noreferrer">Открыть видео ({new URL(src).hostname})</a>
   );
 }
 
@@ -61,5 +61,5 @@ export function VideoLink({ base, path }) {
   const src = mediaUrl(base, path);
   let host = 'видео';
   try { host = /^https?:/.test(path) ? new URL(src).hostname.replace(/^www\./, '') : 'видео'; } catch {}
-  return <a className="btn ghost small" href={src} target="_blank" rel="noreferrer" style={{ justifySelf: 'start' }}>▶ Видео гранаты ({host})</a>;
+  return <a className="btn ghost small" href={src} target="_blank" rel="noreferrer" style={{ justifySelf: 'start' }}>Видео гранаты ({host})</a>;
 }

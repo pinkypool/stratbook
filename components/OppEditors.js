@@ -41,9 +41,9 @@ export function EditPlan({ opp, onClose, onSaved }) {
   return (
     <Modal title="План против них" onClose={onClose}
       footer={<Foot busy={busy} err={err} onClose={onClose} onSave={() => save({ notes, profile: { our_bans: bans, our_picks: picks.filter((x) => !bans.includes(x)), gameplan: plan } })} />}>
-      <ChipPick label="🚫 Что баним мы" multi options={mapOpts} value={bans} onChange={setBans} />
-      <ChipPick label="✅ Что пикаем мы" multi options={mapOpts.filter((m) => !bans.includes(m.value))} value={picks} onChange={setPicks} />
-      <label className="f">🎯 План на игру
+      <ChipPick label="Что баним мы" multi options={mapOpts} value={bans} onChange={setBans} />
+      <ChipPick label="Что пикаем мы" multi options={mapOpts.filter((m) => !bans.includes(m.value))} value={picks} onChange={setPicks} />
+      <label className="f">План на игру
         <textarea value={plan} onChange={(e) => setPlan(e.target.value)} style={{ minHeight: 150 }}
           placeholder={'Вето: сначала баним Nuke, пикаем Inferno\nЗа CT против них стакаем B в первых раундах\nЗа T давим мид — их AWP любит пикать…'} />
       </label>
