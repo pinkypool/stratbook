@@ -7,7 +7,7 @@ import LineupForm from './LineupForm';
 import StratForm from './StratForm';
 import { Shot, Video } from './Media';
 import { TimelineView, Nick } from './Timeline';
-import { NADES, SIDES, STRAT_KINDS, sortTimeline } from '@/lib/constants';
+import { NADES, SIDES, STRAT_KINDS, ECONOMY, sortTimeline } from '@/lib/constants';
 
 const sortTimelineIds = (st) => sortTimeline(st.timeline).map((x) => x.lineup_id).filter(Boolean);
 import { mediaUrl } from '@/lib/upload';
@@ -15,6 +15,10 @@ import { mediaUrl } from '@/lib/upload';
 function NadeTag({ nade }) {
   const n = NADES[nade] || { label: nade, color: '#999' };
   return <span className="tag"><span className="dot" style={{ background: n.color }} />{n.label}</span>;
+}
+function EcoTag({ eco }) {
+  const e = ECONOMY[eco || 'buy'];
+  return e ? <span className="tag"><span className="dot" style={{ background: e.color }} />{e.label}</span> : null;
 }
 function SideTag({ side }) {
   return <span className={`tag side-${side}`}>{SIDES[side] || side}</span>;
@@ -26,6 +30,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const [tab, setTab] = useState('strats');
   const [side, setSide] = useState('all');
   const [nade, setNade] = useState('all');
+  const [eco, setEco] = useState('all');
   const [q, setQ] = useState('');
   // стек открытых окон: страта → граната → … «Назад» снимает верхнее
   const [stack, setStack] = useState([]); // [{type:'lineup'|'strat', id}]
@@ -54,10 +59,10 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
     (side === 'all' || l.side === side || l.side === 'ANY') &&
     (nade === 'all' || l.nade === nade) &&
     match(l.title, l.pos_note, l.aim_note, l.result_note, l.description, l.tags, l.throw_type));
-  const shownS = strats.filter((s) => (side === 'all' || s.side === side) &&
+  const shownS = strats.filter((s) => (side === 'all' || s.side === side) && (eco === 'all' || (s.economy || 'buy') === eco) &&
     match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${x.who || ''} ${x.action || ''}`)));
-  const filtered = side !== 'all' || nade !== 'all' || ql;
-  const reset = () => { setSide('all'); setNade('all'); setQ(''); };
+  const filtered = side !== 'all' || nade !== 'all' || eco !== 'all' || ql;
+  const reset = () => { setSide('all'); setNade('all'); setEco('all'); setQ(''); };
 
   const top = stack[stack.length - 1] || null;
   const below = stack[stack.length - 2] || null;
@@ -150,6 +155,16 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
               ))}
             </div>
           )}
+          {tab === 'strats' && (
+            <div className="chips">
+              <button className={`chip${eco === 'all' ? ' on' : ''}`} onClick={() => setEco('all')}>Любой раунд</button>
+              {Object.entries(ECONOMY).map(([k, v]) => (
+                <button key={k} className={`chip fch${eco === k ? ' on' : ''}`} style={{ '--cc': v.color }} onClick={() => setEco(eco === k ? 'all' : k)}>
+                  <span className="fdot" />{v.label}
+                </button>
+              ))}
+            </div>
+          )}
           {filtered && <button className="btn ghost" onClick={reset}>Сбросить</button>}
         </div>
 
@@ -187,7 +202,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           <div className="sgrid">
             {shownS.map((s) => (
               <button key={s.id} className="card scard" style={{ '--nc': SIDE_C[s.side] }} onClick={() => setStack([{ type: 'strat', id: s.id }])}>
-                <div className="ltags"><SideTag side={s.side} /><span className="tag">{STRAT_KINDS[s.kind] || s.kind}</span>
+                <div className="ltags"><SideTag side={s.side} /><EcoTag eco={s.economy} /><span className="tag">{STRAT_KINDS[s.kind] || s.kind}</span>
                   {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}</div>
                 <h3>{s.name}</h3>
                 {(s.timeline || []).length > 0 && (
@@ -254,7 +269,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
             <button className="btn" onClick={() => setEdit({ type: 'strat', item: current })}>Редактировать</button>
           </>}
         >
-          <div className="ltags"><SideTag side={current.side} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
+          <div className="ltags"><SideTag side={current.side} /><EcoTag eco={current.economy} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
           <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => document.getElementById(`sn-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
           {current.plan && <section><h3>План</h3><p className="pre">{current.plan}</p></section>}
           {current.roles && <section><h3>Роли</h3><p className="pre">{current.roles}</p></section>}

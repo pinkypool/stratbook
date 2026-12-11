@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { NADES, STRAT_KINDS, sortTimeline } from '@/lib/constants';
+import { NADES, STRAT_KINDS, ECONOMY, sortTimeline } from '@/lib/constants';
 import { mediaUrl } from '@/lib/upload';
 
 function NadeBlock({ l, mediaBase, withShots, who }) {
@@ -70,7 +70,8 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
         </header>
 
         {withStrats && sides.map((sd) => {
-          const list = S.filter((s) => s.side === sd);
+          const ecoOrder = Object.keys(ECONOMY);
+          const list = S.filter((s) => s.side === sd).sort((a, b) => ecoOrder.indexOf(a.economy || 'buy') - ecoOrder.indexOf(b.economy || 'buy'));
           if (!list.length) return null;
           return (
             <section key={sd}>
@@ -79,7 +80,7 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
                 const tl = sortTimeline(s.timeline);
                 return (
                   <div key={s.id} className="pblock">
-                    <h3>{s.name} <span className="pk">{STRAT_KINDS[s.kind] || s.kind}</span></h3>
+                    <h3>{s.name} <span className="pk">{ECONOMY[s.economy || 'buy']?.label}</span> <span className="pk">{STRAT_KINDS[s.kind] || s.kind}</span></h3>
                     {tl.length > 0 && (
                       <table className="ptl">
                         <thead><tr><th>Время</th><th>Игрок</th><th>Действие</th><th>Граната</th></tr></thead>

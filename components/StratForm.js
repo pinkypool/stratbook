@@ -2,13 +2,13 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { NADES, STRAT_KINDS, SIDE_OPTS } from '@/lib/constants';
+import { NADES, STRAT_KINDS, SIDE_OPTS, ECONOMY } from '@/lib/constants';
 import ChipPick from './ChipPick';
 import { TimelineEditor } from './Timeline';
 
 export default function StratForm({ map, base, lineups, nicks = [], initial, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
-    map: map.id, side: 'T', kind: 'execute', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null, timeline: [],
+    map: map.id, side: 'T', kind: 'execute', economy: 'buy', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null, timeline: [],
     ...(initial || {}),
   }));
   const [q, setQ] = useState('');
@@ -49,6 +49,7 @@ export default function StratForm({ map, base, lineups, nicks = [], initial, onC
     >
       <label className="f">Название<input value={f.name} onChange={set('name')} placeholder="Сплит B через мид" autoFocus /></label>
       <ChipPick label="Сторона" options={SIDE_OPTS} value={f.side} onChange={set('side')} />
+      <ChipPick label="Раунд" options={Object.entries(ECONOMY).map(([k, v]) => ({ value: k, label: v.label, color: v.color }))} value={f.economy || 'buy'} onChange={set('economy')} />
       <ChipPick label="Тип" options={Object.entries(STRAT_KINDS).map(([k, v]) => ({ value: k, label: v }))} value={f.kind} onChange={set('kind')} />
       <TimelineEditor
         value={f.timeline}
