@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import OpponentForm from './OpponentForm';
+import { MAPS } from '@/lib/constants';
 
 export default function OpponentsList({ opponents, counts, error }) {
   const router = useRouter();
@@ -32,7 +33,20 @@ export default function OpponentsList({ opponents, counts, error }) {
                 <h3>{o.name}</h3>{o.tag && <span className="tag">{o.tag}</span>}
               </div>
               <div className="muted small">{(o.players || []).map((p) => p.nick).join(' · ') || 'состав не указан'}</div>
-              <div className="small"><b>{counts[o.id] || 0}</b> <span className="muted">мувов записано</span></div>
+              {o.profile?.next_match?.date && (
+                <div className="small"><span className="muted">Матч:</span> <b>{o.profile.next_match.date.split('-').reverse().join('.')}</b>
+                  {o.profile.next_match.format ? ` · ${o.profile.next_match.format.toUpperCase()}` : ''}</div>
+              )}
+              {(() => {
+                const pool = o.profile?.map_pool || {};
+                const pb = MAPS.filter((m) => pool[m.id]?.status === 'permaban').map((m) => m.name);
+                const pk = MAPS.filter((m) => ['pick', 'comfort'].includes(pool[m.id]?.status)).map((m) => m.name);
+                return (pb.length || pk.length) ? (
+                  <div className="small">{pb.length > 0 && <><span style={{ color: '#ff5a5a' }}>бан:</span> {pb.join(', ')} </>}
+                    {pk.length > 0 && <><span style={{ color: '#7fcf6a' }}>пик:</span> {pk.join(', ')}</>}</div>
+                ) : null;
+              })()}
+              <div className="small"><b>{counts[o.id] || 0}</b> <span className="muted">мувов</span> · <b>{(o.profile?.matches || []).length}</b> <span className="muted">матчей</span></div>
             </Link>
           ))}
         </div>

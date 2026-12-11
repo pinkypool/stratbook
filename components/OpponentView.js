@@ -1,32 +1,68 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Modal from './Modal';
 import OpponentForm from './OpponentForm';
 import MoveForm from './MoveForm';
+import { EditOverview, EditPool, EditMatch } from './OppEditors';
 import { Shot, Video } from './Media';
-import { MAPS, MOVE_KINDS, SIDES, mapById } from '@/lib/constants';
+import { MAPS, MOVE_KINDS, SIDES, POOL_STATUS, THREAT, mapById, mapRecord } from '@/lib/constants';
 
 const mapName = (id) => (id === 'any' ? 'Любая карта' : mapById(id)?.name || id);
+const RES = { W: { t: 'W', c: '#7fcf6a' }, L: { t: 'L', c: '#ff5a5a' }, D: { t: 'D', c: '#8d98a8' } };
+
+function daysTo(date) {
+  if (!date) return null;
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  return Math.round((new Date(y, m - 1, d) - t) / 86400000);
+}
+function fmtDate(date) {
+  if (!date) return '';
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function Block({ title, children, empty, accent }) {
+  return (
+    <section className={`card ob${accent ? ' ob-acc' : ''}`}>
+      <h3>{title}</h3>
+      {children ? <div className="pre">{children}</div> : <div className="muted small">{empty || 'не заполнено'}</div>}
+    </section>
+  );
+}
 
 export default function OpponentView({ opp, moves, error, mediaBase }) {
   const router = useRouter();
+  const p = opp.profile || {};
+  const matches = p.matches || [];
+  const rec = mapRecord(matches);
+  const [tab, setTab] = useState('overview');
   const [map, setMap] = useState('all');
   const [side, setSide] = useState('all');
   const [player, setPlayer] = useState('all');
   const [view, setView] = useState(null);
-  const [edit, setEdit] = useState(null); // {type:'opp'|'move', item}
+  const [edit, setEdit] = useState(null); // {type, item?, index?}
 
-  const usedMaps = MAPS.filter((m) => moves.some((x) => x.map === m.id));
+  useEffect(() => { try { const t = sessionStorage.getItem(`otab:${opp.id}`); if (t) setTab(t); } catch {} }, [opp.id]);
+  const pickTab = (t) => { setTab(t); try { sessionStorage.setItem(`otab:${opp.id}`, t); } catch {} };
+  const goMoves = (patch) => { setMap(patch.map ?? 'all'); setPlayer(patch.player ?? 'all'); setSide('all'); pickTab('moves'); };
+
   const shown = moves.filter((x) =>
     (map === 'all' || x.map === map || x.map === 'any') &&
     (side === 'all' || x.side === side || x.side === 'ANY') &&
     (player === 'all' || (x.players || []).includes(player)));
-
-  // группируем по карте, чтобы перед матчем открыть нужную
   const groups = {};
   shown.forEach((x) => { (groups[x.map] ||= []).push(x); });
   const order = ['any', ...MAPS.map((m) => m.id)].filter((k) => groups[k]);
+  const movesBy = (fn) => moves.filter(fn).length;
+
+  const wins = matches.filter((m) => m.result === 'W').length;
+  const losses = matches.filter((m) => m.result === 'L').length;
+  const last5 = matches.slice(0, 5);
+  const statusOf = (id) => p.map_pool?.[id]?.status || 'unknown';
+  const perma = MAPS.filter((m) => statusOf(m.id) === 'permaban');
+  const best = MAPS.filter((m) => ['comfort', 'pick'].includes(statusOf(m.id)));
+  const dl = daysTo(p.next_match?.date);
 
   function done() { setEdit(null); setView(null); router.refresh(); }
   async function del(url, what, after) {
@@ -36,67 +72,179 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
   }
 
   return (
-    <main className="wrap" style={{ padding: '26px 0 70px' }}>
+    <main className="wrap" style={{ padding: '24px 0 70px' }}>
       <section className="card ohead">
-        <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <h1 style={{ flex: 1 }}>{opp.name} {opp.tag && <span className="muted" style={{ fontSize: '.6em' }}>[{opp.tag}]</span>}</h1>
-          {opp.link && <a className="btn ghost" href={opp.link} target="_blank" rel="noreferrer">Профиль ↗</a>}
-          <button className="btn" onClick={() => setEdit({ type: 'opp', item: opp })}>Редактировать</button>
-        </div>
-        {(opp.players || []).length > 0 && (
-          <div className="roster">
-            {opp.players.map((p) => (
-              <button key={p.nick} className={`pl${player === p.nick ? ' on' : ''}`} onClick={() => setPlayer(player === p.nick ? 'all' : p.nick)}
-                title="Показать мувы этого игрока">
-                <b>{p.nick}</b>{p.role && <span className="tag">{p.role}</span>}
-                {p.notes && <span className="muted small">{p.notes}</span>}
-              </button>
-            ))}
+        <div className="oh-top">
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <h1>{opp.name} {opp.tag && <span className="muted" style={{ fontSize: '.55em' }}>[{opp.tag}]</span>}</h1>
+            {p.style?.length > 0 && <div className="ltags" style={{ marginTop: 8 }}>{p.style.slice(0, 6).map((t) => <span key={t} className="tag">{t}</span>)}</div>}
           </div>
-        )}
-        {opp.notes && <p className="pre" style={{ margin: 0 }}>{opp.notes}</p>}
+          {opp.link && <a className="btn ghost" href={opp.link} target="_blank" rel="noreferrer">Профиль ↗</a>}
+          <button className="btn" onClick={() => setEdit({ type: 'opp' })}>Состав и название</button>
+        </div>
+        <div className="kpis">
+          <div className="kpi">
+            <span className="muted small">Следующий матч</span>
+            {p.next_match?.date ? (
+              <b>{fmtDate(p.next_match.date)} {p.next_match.format && <span className="tag">{p.next_match.format.toUpperCase()}</span>}
+                <span className="small muted"> {dl === 0 ? 'сегодня' : dl > 0 ? `через ${dl} дн.` : 'прошёл'}</span></b>
+            ) : <button className="btn ghost small" onClick={() => setEdit({ type: 'overview' })}>указать</button>}
+            {p.next_match?.event && <span className="small muted">{p.next_match.event}</span>}
+          </div>
+          <div className="kpi">
+            <span className="muted small">Форма · {wins}W {losses}L</span>
+            <div className="form">{last5.length ? last5.map((m, i) => <span key={i} style={{ background: RES[m.result]?.c || '#4a5566' }} title={`${m.vs || ''} ${m.score || ''}`}>{RES[m.result]?.t || '?'}</span>) : <span className="muted small">нет матчей</span>}</div>
+          </div>
+          <div className="kpi">
+            <span className="muted small">Пермабан</span>
+            <b>{perma.map((m) => m.name).join(', ') || '—'}</b>
+          </div>
+          <div className="kpi">
+            <span className="muted small">Их карты</span>
+            <b>{best.map((m) => m.name).join(', ') || '—'}</b>
+          </div>
+        </div>
       </section>
 
-      <div className="bar">
-        <div className="chips">
-          <button className={`chip${map === 'all' ? ' on' : ''}`} onClick={() => setMap('all')}>Все карты</button>
-          {(usedMaps.length ? usedMaps : MAPS).map((m) => (
-            <button key={m.id} className={`chip${map === m.id ? ' on' : ''}`} onClick={() => setMap(m.id)}>{m.name}</button>
-          ))}
-        </div>
-        <div className="chips">
-          {['all', 'T', 'CT'].map((s) => (
-            <button key={s} className={`chip${side === s ? ' on' : ''}`} onClick={() => setSide(s)}>{s === 'all' ? 'Обе стороны' : s}</button>
-          ))}
-        </div>
-        <span style={{ flex: 1 }} />
-        <button className="btn pri" onClick={() => setEdit({ type: 'move', item: null })}>+ Мув</button>
+      <div className="seg otabs" role="tablist">
+        {[['overview', 'Обзор'], ['maps', 'Карты и вето'], ['moves', `Мувы ${moves.length}`], ['matches', `Матчи ${matches.length}`]].map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{t}</button>
+        ))}
       </div>
-      {player !== 'all' && <p className="small" style={{ marginTop: -6 }}>Показаны мувы игрока <b>{player}</b> · <button className="btn ghost small" onClick={() => setPlayer('all')}>сбросить</button></p>}
       {error && <p className="err">Ошибка базы: {error}</p>}
 
-      {order.length === 0 ? (
-        <div className="empty">{moves.length ? 'Ничего по фильтрам.' : 'Мувов пока нет — запиши, что они делают: дефолты, выходы, привычки игроков.'}</div>
-      ) : order.map((k) => (
-        <section key={k} style={{ marginBottom: 26 }}>
-          <h2 style={{ marginBottom: 10 }}>{mapName(k)}</h2>
-          <div className="mgrid">
-            {groups[k].map((x) => (
-              <button key={x.id} className="card mcard" onClick={() => setView(x)}>
-                <div className="ltags">
-                  <span className={`tag side-${x.side}`}>{SIDES[x.side] || x.side}</span>
-                  <span className="tag">{MOVE_KINDS[x.kind] || x.kind}</span>
-                  {(x.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
-                  {x.video && <span className="tag">▶</span>}
-                </div>
-                <h3>{x.title}</h3>
-                {x.when_text && <div className="muted small">{x.when_text}</div>}
-                {x.counter && <div className="small cnt"><b>Контра:</b> {x.counter}</div>}
-              </button>
-            ))}
+      {tab === 'overview' && (
+        <div className="ov">
+          <div className="ov-act"><button className="btn pri" onClick={() => setEdit({ type: 'overview' })}>Редактировать обзор</button></div>
+          <Block title="🎯 План на игру" accent empty="Как будем их обыгрывать — пики, стартовые расстановки, на что давить.">{p.gameplan}</Block>
+          <div className="grid2">
+            <Block title="Сильные стороны">{p.strengths}</Block>
+            <Block title="Слабые места">{p.weaknesses}</Block>
           </div>
-        </section>
-      ))}
+          <div className="grid2">
+            <Block title="Пистолетка за T">{p.pistol_t}</Block>
+            <Block title="Пистолетка за CT">{p.pistol_ct}</Block>
+          </div>
+          <div className="grid2">
+            <Block title="Экономика">{p.economy}</Block>
+            <Block title="Таймауты и давление">{p.timeouts}</Block>
+          </div>
+          <section>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '8px 0 10px' }}>
+              <h2 style={{ flex: 1 }}>Игроки</h2>
+              <button className="btn" onClick={() => setEdit({ type: 'opp' })}>Изменить состав</button>
+            </div>
+            {(opp.players || []).length === 0 ? <div className="empty">Состав не указан.</div> : (
+              <div className="roster">
+                {opp.players.map((pl) => (
+                  <button key={pl.nick} className="card pl" style={{ '--tc': THREAT[pl.threat]?.color || 'var(--line)' }} onClick={() => goMoves({ player: pl.nick })} title="Показать мувы игрока">
+                    <div className="pl-h"><b>{pl.nick}</b>{pl.role && <span className="tag">{pl.role}</span>}</div>
+                    {pl.threat && <span className="small" style={{ color: THREAT[pl.threat].color, fontWeight: 700 }}>{THREAT[pl.threat].label}</span>}
+                    {(pl.pos_t || pl.pos_ct) && <div className="small"><span className="side-T">T:</span> {pl.pos_t || '—'} · <span className="side-CT">CT:</span> {pl.pos_ct || '—'}</div>}
+                    {pl.notes && <div className="muted small">{pl.notes}</div>}
+                    <span className="small muted">{movesBy((x) => (x.players || []).includes(pl.nick))} мувов →</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+          {opp.notes && <Block title="Заметки">{opp.notes}</Block>}
+        </div>
+      )}
+
+      {tab === 'maps' && (
+        <div className="ov">
+          <div className="ov-act"><button className="btn pri" onClick={() => setEdit({ type: 'pool' })}>Редактировать карты и вето</button></div>
+          <div className="pool">
+            {MAPS.map((m) => {
+              const st = POOL_STATUS[statusOf(m.id)];
+              const r = rec[m.id];
+              const n = movesBy((x) => x.map === m.id);
+              return (
+                <button key={m.id} className="poolc" style={{ '--img': `url(/maps/${m.id}.webp)`, '--sc': st.color }} onClick={() => goMoves({ map: m.id })} title="Мувы на этой карте">
+                  <span className="pst">{st.label}</span>
+                  <span className="pname">{m.name}</span>
+                  <span className="pmeta">
+                    {r ? <><b style={{ color: '#7fcf6a' }}>{r.w}W</b> <b style={{ color: '#ff8080' }}>{r.l}L</b> · {Math.round((r.w / (r.w + r.l)) * 100)}%</> : 'нет матчей'} · {n} мувов
+                  </span>
+                  {p.map_pool?.[m.id]?.notes && <span className="pnote">{p.map_pool[m.id].notes}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <Block title="Вето" empty="Как они обычно банят и пикают в BO1 / BO3.">{p.veto_notes}</Block>
+          <p className="muted small">W/L считается автоматически по вкладке «Матчи».</p>
+        </div>
+      )}
+
+      {tab === 'moves' && (
+        <>
+          <div className="bar">
+            <div className="chips">
+              <button className={`chip${map === 'all' ? ' on' : ''}`} onClick={() => setMap('all')}>Все карты</button>
+              {MAPS.map((m) => (
+                <button key={m.id} className={`chip${map === m.id ? ' on' : ''}`} onClick={() => setMap(m.id)}>{m.name}</button>
+              ))}
+            </div>
+            <div className="chips">
+              {['all', 'T', 'CT'].map((s) => (
+                <button key={s} className={`chip fch${side === s ? ' on' : ''}`} style={s === 'all' ? undefined : { '--cc': s === 'T' ? '#ff8a1f' : '#5ea8f0' }} onClick={() => setSide(s)}>{s === 'all' ? 'T + CT' : s}</button>
+              ))}
+            </div>
+            <span style={{ flex: 1 }} />
+            <button className="btn pri" onClick={() => setEdit({ type: 'move', item: null })}>+ Мув</button>
+          </div>
+          {player !== 'all' && <p className="small">Мувы игрока <b>{player}</b> · <button className="btn ghost small" onClick={() => setPlayer('all')}>показать всех</button></p>}
+          {order.length === 0 ? (
+            <div className="empty">{moves.length ? 'Ничего по фильтрам.' : 'Мувов пока нет — запиши, что они делают: дефолты, выходы, привычки игроков.'}</div>
+          ) : order.map((k) => (
+            <section key={k} style={{ marginBottom: 26 }}>
+              <h2 style={{ marginBottom: 10 }}>{mapName(k)}</h2>
+              <div className="mgrid">
+                {groups[k].map((x) => (
+                  <button key={x.id} className="card mcard" onClick={() => setView(x)}>
+                    <div className="ltags">
+                      <span className={`tag side-${x.side}`}>{SIDES[x.side] || x.side}</span>
+                      <span className="tag">{MOVE_KINDS[x.kind] || x.kind}</span>
+                      {(x.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
+                      {x.video && <span className="tag">▶</span>}
+                    </div>
+                    <h3>{x.title}</h3>
+                    {x.when_text && <div className="muted small">{x.when_text}</div>}
+                    {x.counter && <div className="small cnt"><b>Контра:</b> {x.counter}</div>}
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
+
+      {tab === 'matches' && (
+        <div className="ov">
+          <div className="ov-act">
+            <span className="muted" style={{ marginRight: 'auto' }}>{matches.length ? `${wins} побед · ${losses} поражений` : ''}</span>
+            <button className="btn pri" onClick={() => setEdit({ type: 'match', index: null })}>+ Матч</button>
+          </div>
+          {matches.length === 0 ? (
+            <div className="empty">Добавляй их последние матчи — карта, счёт, что заметили. Отсюда считается W/L по картам.</div>
+          ) : (
+            <div className="mlist">
+              {matches.map((m, i) => (
+                <button key={i} className="card mrow" onClick={() => setEdit({ type: 'match', index: i })}>
+                  <span className="mres" style={{ background: RES[m.result]?.c || '#4a5566' }}>{RES[m.result]?.t || '?'}</span>
+                  <div className="mmain">
+                    <div><b>vs {m.vs || '?'}</b> · {mapName(m.map)} {m.score && <b className="mscore">{m.score}</b>}</div>
+                    <div className="muted small">{fmtDate(m.date)}{m.event ? ` · ${m.event}` : ''}</div>
+                    {m.notes && <div className="small">{m.notes}</div>}
+                  </div>
+                  {m.link && <a className="btn ghost small" href={m.link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Матч ↗</a>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {view && (
         <Modal title={view.title} onClose={() => setView(null)} footer={<>
@@ -118,9 +266,10 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
         </Modal>
       )}
 
-      {edit?.type === 'opp' && (
-        <OpponentForm initial={opp} onClose={() => setEdit(null)} onSaved={done} />
-      )}
+      {edit?.type === 'opp' && <OpponentForm initial={opp} onClose={() => setEdit(null)} onSaved={done} />}
+      {edit?.type === 'overview' && <EditOverview opp={opp} onClose={() => setEdit(null)} onSaved={done} />}
+      {edit?.type === 'pool' && <EditPool opp={opp} onClose={() => setEdit(null)} onSaved={done} />}
+      {edit?.type === 'match' && <EditMatch opp={opp} index={edit.index} onClose={() => setEdit(null)} onSaved={done} />}
       {edit?.type === 'move' && (
         <MoveForm opp={opp} base={mediaBase} initial={edit.item}
           defaults={{ map: map === 'all' ? 'any' : map, side: side === 'all' ? 'T' : side, players: player === 'all' ? [] : [player] }}
@@ -134,20 +283,46 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
       </div>
 
       <style>{`
-        .ohead{padding:20px;display:grid;gap:14px;margin-bottom:20px}
-        .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
-        .pl{appearance:none;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--panel2);border:1px solid var(--line);
-          border-radius:10px;padding:10px 12px;display:grid;gap:4px;justify-items:start}
-        .pl:hover,.pl.on{border-color:var(--t)}.pl b{font-size:16px}
+        .ohead{padding:20px;display:grid;gap:16px;margin-bottom:16px}
+        .oh-top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+        .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+        .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;align-content:start}
+        .form{display:flex;gap:4px}.form span{width:24px;height:24px;border-radius:5px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#0d1015}
+        .otabs{margin-bottom:16px;flex-wrap:wrap}
+        .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+        .seg button{appearance:none;border:0;background:transparent;color:var(--mute);font:600 15px var(--f-body);padding:8px 14px;border-radius:9px;cursor:pointer;min-height:40px}
+        .seg button.on{background:var(--ink);color:var(--bg)}
+        .ov{display:grid;gap:12px}
+        .ov-act{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+        .ob{padding:14px 16px;display:grid;gap:6px;align-content:start}
+        .ob h3{font-size:18px}
+        .ob-acc{border-left:4px solid var(--t)}
+        .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+        .pl{appearance:none;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:12px 14px;display:grid;gap:6px;align-content:start;border-top:3px solid var(--tc)}
+        .pl:hover{border-color:var(--t)}.pl-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pl-h b{font-size:17px}
+        .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+        .poolc{appearance:none;text-align:left;font:inherit;color:#fff;cursor:pointer;border:1px solid var(--line);border-radius:12px;min-height:150px;padding:12px;
+          display:flex;flex-direction:column;justify-content:flex-end;gap:3px;position:relative;overflow:hidden;
+          background:linear-gradient(180deg,rgba(10,12,16,.15) 0%,rgba(10,12,16,.92) 75%),var(--img) center/cover;border-bottom:4px solid var(--sc)}
+        .poolc:hover{border-color:var(--sc)}
+        .pst{position:absolute;top:10px;left:10px;background:var(--sc);color:#0d1015;font-weight:800;font-size:12px;padding:3px 8px;border-radius:6px}
+        .pname{font:700 26px var(--f-head);text-shadow:0 2px 8px rgba(0,0,0,.7)}
+        .pmeta{font-size:13px;color:#d4dae3}.pnote{font-size:13px;color:#e8ecf1}
         .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+        .fch[style]{display:inline-flex;align-items:center;gap:6px}.fch[style].on{background:var(--cc);border-color:var(--cc);color:#0d1015}
         .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
         .mcard{appearance:none;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:16px;display:grid;gap:8px;align-content:start}
         .mcard:hover{border-color:var(--t)}
         .ltags{display:flex;flex-wrap:wrap;gap:6px}
         .cnt{border-left:3px solid var(--ct);padding-left:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         .cbox{border-left:3px solid var(--ct);padding-left:12px}
-        .pre{white-space:pre-wrap;margin:6px 0 0}
-        .btn.small{min-height:30px;font-size:13px;padding:0 8px}
+        .pre{white-space:pre-wrap;margin:0}
+        .mlist{display:grid;gap:8px}
+        .mrow{appearance:none;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:12px;display:flex;gap:12px;align-items:center}
+        .mrow:hover{border-color:var(--t)}
+        .mres{width:34px;height:34px;flex:none;border-radius:8px;display:grid;place-items:center;font-weight:800;color:#0d1015}
+        .mmain{flex:1;display:grid;gap:2px}.mscore{font-variant-numeric:tabular-nums;margin-left:4px}
+        .btn.small{min-height:30px;font-size:13px;padding:0 10px}
       `}</style>
     </main>
   );

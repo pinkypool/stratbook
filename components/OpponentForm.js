@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Modal from './Modal';
-import { OPP_ROLES } from '@/lib/constants';
+import { OPP_ROLES, THREAT } from '@/lib/constants';
 
 export default function OpponentForm({ initial, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
@@ -49,17 +49,27 @@ export default function OpponentForm({ initial, onClose, onSaved }) {
           <div key={i} className="oprow">
             <input value={p.nick || ''} onChange={(e) => setP(i, 'nick', e.target.value)} placeholder={`ник ${i + 1}`} aria-label="Ник" />
             <input value={p.role || ''} onChange={(e) => setP(i, 'role', e.target.value)} placeholder="роль" list="opp-roles" aria-label="Роль" />
-            <input value={p.notes || ''} onChange={(e) => setP(i, 'notes', e.target.value)} placeholder="заметка: любит пикать мид с AWP…" aria-label="Заметка" />
-            <button type="button" className="btn ghost danger" aria-label="Убрать игрока" onClick={() => setF((x) => ({ ...x, players: x.players.filter((_, j) => j !== i) }))}>✕</button>
+            <div className="chips op-th">
+              {Object.entries(THREAT).map(([k, v]) => (
+                <button type="button" key={k} className={`chip thc${p.threat === k ? ' on' : ''}`} style={{ '--cc': v.color }}
+                  onClick={() => setP(i, 'threat', p.threat === k ? null : k)}>{v.label}</button>
+              ))}
+            </div>
+            <button type="button" className="btn ghost danger op-x" aria-label="Убрать игрока" onClick={() => setF((x) => ({ ...x, players: x.players.filter((_, j) => j !== i) }))}>✕</button>
+            <input className="op-w" value={p.pos_t || ''} onChange={(e) => setP(i, 'pos_t', e.target.value)} placeholder="позиция за T: лёрк B" aria-label="Позиция за T" />
+            <input className="op-w" value={p.pos_ct || ''} onChange={(e) => setP(i, 'pos_ct', e.target.value)} placeholder="позиция за CT: якорь A" aria-label="Позиция за CT" />
+            <input className="op-n" value={p.notes || ''} onChange={(e) => setP(i, 'notes', e.target.value)} placeholder="привычки: пикает мид с AWP в начале раунда…" aria-label="Заметка" />
           </div>
         ))}
         <button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={() => setF((x) => ({ ...x, players: [...x.players, { nick: '', role: '' }] }))}>+ Игрок</button>
       </div>
-      <label className="f">Общие заметки (стиль игры, пики/баны карт, экономика)
+      <label className="f">Общие заметки
         <textarea value={f.notes || ''} onChange={set('notes')} placeholder={'Банят Nuke, пикают Mirage\nЛюбят форсить после проигранной пистолетки…'} />
       </label>
-      <style>{`.oprow{display:grid;grid-template-columns:minmax(0,1fr) 130px minmax(0,2fr) auto;gap:6px}
-        @media(max-width:700px){.oprow{grid-template-columns:minmax(0,1fr) 110px auto}.oprow input:nth-child(3){grid-column:1/-1;grid-row:2}}`}</style>
+      <style>{`.oprow{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1.6fr) auto;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+        .op-w{grid-column:span 2}.op-n{grid-column:1/-1}
+        .thc{min-height:36px;padding:4px 10px;font-size:13px}.thc.on{background:var(--cc);border-color:var(--cc);color:#0d1015}
+        @media(max-width:700px){.oprow{grid-template-columns:minmax(0,1fr) 110px auto}.op-th{grid-column:1/-1;grid-row:2}.op-x{grid-column:3;grid-row:1}.op-w{grid-column:1/-1}}`}</style>
     </Modal>
   );
 }
