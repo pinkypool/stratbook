@@ -72,6 +72,25 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
 
   const top = stack[stack.length - 1] || null;
   useEffect(() => { setOpenN([]); }, [top?.id]);
+
+  // Ссылка на страту/гранату: #s-<id> / #l-<id>
+  useEffect(() => {
+    const m = /^#(s|l)-([0-9a-f-]{36})$/i.exec(window.location.hash);
+    if (!m) return;
+    const type = m[1] === 's' ? 'strat' : 'lineup';
+    const ok = type === 'strat' ? strats.some((x) => x.id === m[2]) : lineups.some((x) => x.id === m[2]);
+    if (ok) { setStack([{ type, id: m[2] }]); if (type === 'strat') pickTab('strats'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const url = top ? `#${top.type === 'strat' ? 's' : 'l'}-${top.id}` : window.location.pathname + window.location.search;
+    if (window.location.hash !== (top ? url : '')) window.history.replaceState(window.history.state, '', url);
+  }, [top?.type, top?.id]);
+  const [copied, setCopied] = useState(false);
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {}
+  }
+  const linkBtn = <button className="btn ghost small" onClick={copyLink}>{copied ? 'Скопировано' : 'Скопировать ссылку'}</button>;
   const below = stack[stack.length - 2] || null;
   const current = top ? (top.type === 'lineup' ? byId[top.id] : stratById[top.id]) : null;
   const open = (type, id) => setStack((s) => [...s, { type, id }]);
@@ -229,13 +248,13 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           onClose={closeAll}
           onBack={below ? back : undefined}
           backLabel={backLabel}
-          headExtra={navList.length > 1 && (
+          headExtra={<>{linkBtn}{navList.length > 1 && (
             <div className="pn">
               <button className="btn ghost" disabled={!prevL} onClick={() => swapTop(prevL.id)} aria-label="Предыдущая граната" title="←">‹</button>
               <span className="muted small">{idx + 1}/{navList.length}</span>
               <button className="btn ghost" disabled={!nextL} onClick={() => swapTop(nextL.id)} aria-label="Следующая граната" title="→">›</button>
             </div>
-          )}
+          )}</>}
           footer={<>
             <span className="muted small" style={{ marginRight: 'auto', alignSelf: 'center' }}>{current.author ? `добавил ${current.author}` : ''}</span>
             <button className="btn danger" onClick={() => remove('lineup', current)}>Удалить</button>
@@ -268,6 +287,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
       {top?.type === 'strat' && current && (
         <Modal
           title={current.name}
+          headExtra={linkBtn}
           onClose={closeAll}
           onBack={below ? back : undefined}
           backLabel={backLabel}

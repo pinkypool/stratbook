@@ -21,7 +21,7 @@ function LoginForm() {
     setBusy(false);
     if (!r.ok) return setErr(j.error || 'Ошибка входа');
     const next = sp.get('next');
-    window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+    window.location.href = (next && next.startsWith('/') && !next.startsWith('//') ? next : '/') + window.location.hash;
   }
 
   return (
