@@ -1,5 +1,6 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Modal from './Modal';
 import LineupForm from './LineupForm';
@@ -16,6 +17,7 @@ function NadeTag({ nade }) {
 function SideTag({ side }) {
   return <span className={`tag side-${side}`}>{SIDES[side] || side}</span>;
 }
+const SIDE_C = { T: '#ff8a1f', CT: '#5ea8f0' };
 
 export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const router = useRouter();
@@ -23,153 +25,252 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const [side, setSide] = useState('all');
   const [nade, setNade] = useState('all');
   const [q, setQ] = useState('');
-  const [view, setView] = useState(null); // {type, item}
-  const [edit, setEdit] = useState(null); // {type, item|null}
+  // стек открытых окон: страта → граната → … «Назад» снимает верхнее
+  const [stack, setStack] = useState([]); // [{type:'lineup'|'strat', id}]
+  const [edit, setEdit] = useState(null);
+  const [radar, setRadar] = useState(false);
+
+  // запоминаем вкладку для карты
+  useEffect(() => {
+    try { const t = sessionStorage.getItem(`tab:${map.id}`); if (t) setTab(t); } catch {}
+  }, [map.id]);
+  const pickTab = (t) => { setTab(t); try { sessionStorage.setItem(`tab:${map.id}`, t); } catch {} };
 
   const byId = useMemo(() => Object.fromEntries(lineups.map((l) => [l.id, l])), [lineups]);
+  const stratById = useMemo(() => Object.fromEntries(strats.map((s) => [s.id, s])), [strats]);
   const nicks = useMemo(() => {
     const set = new Set();
     strats.forEach((s) => (s.timeline || []).forEach((x) => x.who && set.add(x.who)));
     lineups.forEach((l) => l.author && set.add(l.author));
-    try {
-      const m = document.cookie.match(/(?:^|; )sb_nick=([^;]*)/);
-      if (m) set.add(decodeURIComponent(decodeURIComponent(m[1])));
-    } catch {}
-    set.delete('player');
+    set.delete('player'); set.delete('гость');
     return [...set].sort();
   }, [strats, lineups]);
+
   const ql = q.trim().toLowerCase();
   const match = (...xs) => !ql || xs.some((x) => (Array.isArray(x) ? x.join(' ') : x || '').toLowerCase().includes(ql));
-
   const shownL = lineups.filter((l) =>
     (side === 'all' || l.side === side || l.side === 'ANY') &&
     (nade === 'all' || l.nade === nade) &&
-    match(l.title, l.from_spot, l.to_spot, l.pos_note, l.aim_note, l.result_note, l.description, l.tags, l.throw_type));
+    match(l.title, l.pos_note, l.aim_note, l.result_note, l.description, l.tags, l.throw_type));
   const shownS = strats.filter((s) => (side === 'all' || s.side === side) &&
     match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${x.who || ''} ${x.action || ''}`)));
+  const filtered = side !== 'all' || nade !== 'all' || ql;
+  const reset = () => { setSide('all'); setNade('all'); setQ(''); };
+
+  const top = stack[stack.length - 1] || null;
+  const below = stack[stack.length - 2] || null;
+  const current = top ? (top.type === 'lineup' ? byId[top.id] : stratById[top.id]) : null;
+  const open = (type, id) => setStack((s) => [...s, { type, id }]);
+  const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const closeAll = useCallback(() => setStack([]), []);
+  const swapTop = (id) => setStack((s) => [...s.slice(0, -1), { type: 'lineup', id }]);
+
+  // листать гранаты ← → внутри открытой раскидки (по текущим фильтрам)
+  const navList = shownL.some((l) => l.id === top?.id) ? shownL : lineups;
+  const idx = top?.type === 'lineup' ? navList.findIndex((l) => l.id === top.id) : -1;
+  const prevL = idx > 0 ? navList[idx - 1] : null;
+  const nextL = idx >= 0 && idx < navList.length - 1 ? navList[idx + 1] : null;
+  useEffect(() => {
+    if (top?.type !== 'lineup' || edit) return;
+    const k = (e) => {
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName)) return;
+      if (e.key === 'ArrowLeft' && prevL) swapTop(prevL.id);
+      if (e.key === 'ArrowRight' && nextL) swapTop(nextL.id);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+
+  const backLabel = below ? (below.type === 'strat' ? `к страте` : 'к гранате') : undefined;
+  const usedIn = (lid) => strats.filter((s) => (s.lineup_ids || []).includes(lid) || (s.timeline || []).some((x) => x.lineup_id === lid));
 
   async function remove(type, item) {
     const what = type === 'lineup' ? `раскидку «${item.title}»` : `страту «${item.name}»`;
-    if (!window.confirm?.(`Удалить ${what}? Это нельзя отменить.`)) return;
+    if (!window.confirm(`Удалить ${what}? Это нельзя отменить.`)) return;
     const r = await fetch(`/api/${type === 'lineup' ? 'lineups' : 'strats'}/${item.id}`, { method: 'DELETE' });
-    if (r.ok) { setView(null); router.refresh(); }
+    if (r.ok) { back(); router.refresh(); }
   }
-  function saved() { setEdit(null); setView(null); router.refresh(); }
+  function saved(row) {
+    const wasNew = !edit?.item;
+    setEdit(null);
+    router.refresh();
+    if (wasNew && row?.id) setStack([{ type: edit.type, id: row.id }]);
+  }
 
   return (
-    <main className="wrap" style={{ padding: '22px 0 70px' }}>
-      <div className="bar">
-        <div className="chips" role="tablist">
-          <button className={`chip${tab === 'lineups' ? ' on' : ''}`} onClick={() => setTab('lineups')}>Раскидки · {lineups.length}</button>
-          <button className={`chip${tab === 'strats' ? ' on' : ''}`} onClick={() => setTab('strats')}>Стратки · {strats.length}</button>
+    <>
+      <section className="hero" style={{ '--img': `url(/maps/${map.id}.webp)` }}>
+        <div className="wrap hero-in">
+          <img className="hero-ic" src={`/maps/${map.id}-icon.png`} alt="" />
+          <div style={{ flex: 1 }}>
+            <h1>{map.name}</h1>
+            <div className="hero-st">{lineups.length} раскидок · {strats.length} страт</div>
+          </div>
+          <button className="btn" onClick={() => setRadar(true)}>Радар</button>
+          <Link className="btn" href={`/map/${map.id}/print`}>Печать / PDF</Link>
         </div>
-        <span style={{ flex: 1 }} />
-        <button className="btn pri" onClick={() => setEdit({ type: tab === 'lineups' ? 'lineup' : 'strat', item: null })}>
-          + {tab === 'lineups' ? 'Раскидка' : 'Страта'}
-        </button>
-      </div>
+      </section>
 
-      <div className="filters">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск: окно, A-сайт, тег…" style={{ maxWidth: 320 }} />
-        <div className="chips">
-          {['all', 'T', 'CT'].map((s) => (
-            <button key={s} className={`chip fch${side === s ? ' on' : ''}`} style={s === 'all' ? undefined : { '--cc': s === 'T' ? '#ff8a1f' : '#5ea8f0' }} onClick={() => setSide(s)}>{s === 'all' ? 'Все стороны' : s}</button>
-          ))}
+      <main className="wrap" style={{ padding: '18px 0 70px' }}>
+        <div className="bar">
+          <div className="seg" role="tablist">
+            <button role="tab" aria-selected={tab === 'lineups'} className={tab === 'lineups' ? 'on' : ''} onClick={() => pickTab('lineups')}>Раскидки <b>{lineups.length}</b></button>
+            <button role="tab" aria-selected={tab === 'strats'} className={tab === 'strats' ? 'on' : ''} onClick={() => pickTab('strats')}>Стратки <b>{strats.length}</b></button>
+          </div>
+          <span style={{ flex: 1 }} />
+          <button className="btn pri" onClick={() => setEdit({ type: tab === 'lineups' ? 'lineup' : 'strat', item: null })}>
+            + {tab === 'lineups' ? 'Раскидка' : 'Страта'}
+          </button>
         </div>
-        {tab === 'lineups' && (
+
+        <div className="filters">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск: окно, A-сайт, ник, тег…" style={{ maxWidth: 300 }} />
           <div className="chips">
-            <button className={`chip${nade === 'all' ? ' on' : ''}`} onClick={() => setNade('all')}>Все гранаты</button>
-            {Object.entries(NADES).map(([k, v]) => (
-              <button key={k} className={`chip fch${nade === k ? ' on' : ''}`} style={{ '--cc': v.color }} onClick={() => setNade(k)}>
-                <span className="fdot" />{v.label}
+            {['all', 'T', 'CT'].map((s) => (
+              <button key={s} className={`chip fch${side === s ? ' on' : ''}`} style={s === 'all' ? undefined : { '--cc': SIDE_C[s] }} onClick={() => setSide(s)}>
+                {s === 'all' ? 'T + CT' : s}
               </button>
             ))}
           </div>
-        )}
-      </div>
-
-      {error && <p className="err">Ошибка базы: {error}</p>}
-
-      {tab === 'lineups' && (shownL.length === 0 ? (
-        <div className="empty">{lineups.length ? 'Ничего не нашлось по фильтрам.' : 'Раскидок пока нет — добавь первую: три скрина и, если есть, видео.'}</div>
-      ) : (
-        <div className="lgrid">
-          {shownL.map((l) => {
-            const thumb = mediaUrl(mediaBase, l.aim_img || l.result_img || l.pos_img);
-            return (
-              <button key={l.id} className="card lcard" onClick={() => setView({ type: 'lineup', item: l })}>
-                {thumb ? <img src={thumb} alt="" loading="lazy" /> : <div className="noimg">нет скрина</div>}
-                <div className="lbody">
-                  <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.throw_type && <span className="tag">{l.throw_type}</span>}{l.video && <span className="tag">▶ видео</span>}</div>
-                  <h3>{l.title}</h3>
-                </div>
-              </button>
-            );
-          })}
+          {tab === 'lineups' && (
+            <div className="chips">
+              <button className={`chip${nade === 'all' ? ' on' : ''}`} onClick={() => setNade('all')}>Все</button>
+              {Object.entries(NADES).map(([k, v]) => (
+                <button key={k} className={`chip fch${nade === k ? ' on' : ''}`} style={{ '--cc': v.color }} onClick={() => setNade(nade === k ? 'all' : k)}>
+                  <span className="fdot" />{v.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {filtered && <button className="btn ghost" onClick={reset}>Сбросить</button>}
         </div>
-      ))}
 
-      {tab === 'strats' && (shownS.length === 0 ? (
-        <div className="empty">{strats.length ? 'Ничего не нашлось.' : 'Страт пока нет — опиши первую и привяжи к ней гранаты.'}</div>
-      ) : (
-        <div className="sgrid">
-          {shownS.map((s) => (
-            <button key={s.id} className="card scard" onClick={() => setView({ type: 'strat', item: s })}>
-              <div className="ltags"><SideTag side={s.side} /><span className="tag">{STRAT_KINDS[s.kind] || s.kind}</span>
-                {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}</div>
-              <h3>{s.name}</h3>
-              {(s.timeline || []).length > 0 && (
-                <div className="ltags">{[...new Set(s.timeline.map((x) => x.who).filter(Boolean))].map((w) => <Nick key={w} who={w} />)}</div>
-              )}
-              {s.plan && <p className="muted small clamp">{s.plan}</p>}
-            </button>
-          ))}
-        </div>
-      ))}
+        {error && <p className="err">Ошибка базы: {error}</p>}
 
-      {view?.type === 'lineup' && (
-        <Modal title={view.item.title} onClose={() => setView(null)} footer={<>
-          <span className="muted small" style={{ marginRight: 'auto', alignSelf: 'center' }}>{view.item.author ? `добавил ${view.item.author}` : ''}</span>
-          <button className="btn danger" onClick={() => remove('lineup', view.item)}>Удалить</button>
-          <button className="btn" onClick={() => setEdit({ type: 'lineup', item: view.item })}>Редактировать</button>
-        </>}>
-          <div className="ltags"><NadeTag nade={view.item.nade} /><SideTag side={view.item.side} />
-            {view.item.throw_type && <span className="tag">{view.item.throw_type}</span>}
-            {(view.item.tags || []).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
-          <div className="grid3">
-            <Shot base={mediaBase} path={view.item.pos_img} label="1. Где встать" note={view.item.pos_note} />
-            <Shot base={mediaBase} path={view.item.aim_img} label="2. Куда целиться" note={view.item.aim_note} />
-            <Shot base={mediaBase} path={view.item.result_img} label="3. Результат" note={view.item.result_note} />
+        {tab === 'lineups' && (shownL.length === 0 ? (
+          <div className="empty">
+            {lineups.length ? <>Ничего не нашлось. <button className="btn ghost" onClick={reset}>Сбросить фильтры</button></>
+              : <>Раскидок пока нет. <button className="btn pri" onClick={() => setEdit({ type: 'lineup', item: null })}>+ Первая раскидка</button></>}
           </div>
-          <Video base={mediaBase} path={view.item.video} />
-          {view.item.description && <p className="pre">{view.item.description}</p>}
+        ) : (
+          <div className="lgrid">
+            {shownL.map((l) => {
+              const thumb = mediaUrl(mediaBase, l.aim_img || l.result_img || l.pos_img);
+              return (
+                <button key={l.id} className="card lcard" style={{ '--nc': NADES[l.nade]?.color }} onClick={() => setStack([{ type: 'lineup', id: l.id }])}>
+                  {thumb ? <img src={thumb} alt="" loading="lazy" /> : <div className="noimg">нет скрина</div>}
+                  <div className="lbody">
+                    <div className="ltags"><NadeTag nade={l.nade} /><SideTag side={l.side} />{l.video && <span className="tag">▶ видео</span>}</div>
+                    <h3>{l.title}</h3>
+                    {l.throw_type && <div className="muted small">{l.throw_type}</div>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+
+        {tab === 'strats' && (shownS.length === 0 ? (
+          <div className="empty">
+            {strats.length ? <>Ничего не нашлось. <button className="btn ghost" onClick={reset}>Сбросить фильтры</button></>
+              : <>Страт пока нет. <button className="btn pri" onClick={() => setEdit({ type: 'strat', item: null })}>+ Первая страта</button></>}
+          </div>
+        ) : (
+          <div className="sgrid">
+            {shownS.map((s) => (
+              <button key={s.id} className="card scard" style={{ '--nc': SIDE_C[s.side] }} onClick={() => setStack([{ type: 'strat', id: s.id }])}>
+                <div className="ltags"><SideTag side={s.side} /><span className="tag">{STRAT_KINDS[s.kind] || s.kind}</span>
+                  {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}</div>
+                <h3>{s.name}</h3>
+                {(s.timeline || []).length > 0 && (
+                  <div className="ltags">{[...new Set(s.timeline.map((x) => x.who).filter(Boolean))].map((w) => <Nick key={w} who={w} />)}</div>
+                )}
+                {s.plan && <p className="muted small clamp">{s.plan}</p>}
+              </button>
+            ))}
+          </div>
+        ))}
+      </main>
+
+      {top?.type === 'lineup' && current && (
+        <Modal
+          title={current.title}
+          onClose={closeAll}
+          onBack={below ? back : undefined}
+          backLabel={backLabel}
+          headExtra={navList.length > 1 && (
+            <div className="pn">
+              <button className="btn ghost" disabled={!prevL} onClick={() => swapTop(prevL.id)} aria-label="Предыдущая граната" title="←">‹</button>
+              <span className="muted small">{idx + 1}/{navList.length}</span>
+              <button className="btn ghost" disabled={!nextL} onClick={() => swapTop(nextL.id)} aria-label="Следующая граната" title="→">›</button>
+            </div>
+          )}
+          footer={<>
+            <span className="muted small" style={{ marginRight: 'auto', alignSelf: 'center' }}>{current.author ? `добавил ${current.author}` : ''}</span>
+            <button className="btn danger" onClick={() => remove('lineup', current)}>Удалить</button>
+            <button className="btn" onClick={() => setEdit({ type: 'lineup', item: current })}>Редактировать</button>
+          </>}
+        >
+          <div className="ltags"><NadeTag nade={current.nade} /><SideTag side={current.side} />
+            {current.throw_type && <span className="tag">{current.throw_type}</span>}
+            {(current.tags || []).map((t) => <span key={t} className="tag">#{t}</span>)}</div>
+          <div className="grid3">
+            <Shot base={mediaBase} path={current.pos_img} label="1. Где встать" note={current.pos_note} />
+            <Shot base={mediaBase} path={current.aim_img} label="2. Куда целиться" note={current.aim_note} />
+            <Shot base={mediaBase} path={current.result_img} label="3. Результат" note={current.result_note} />
+          </div>
+          <Video base={mediaBase} path={current.video} />
+          {current.description && <p className="pre">{current.description}</p>}
+          {usedIn(current.id).length > 0 && (
+            <section>
+              <div className="muted small">Используется в стратах</div>
+              <div className="chips" style={{ marginTop: 6 }}>
+                {usedIn(current.id).map((s) => (
+                  <button key={s.id} className="chip" onClick={() => open('strat', s.id)}>{s.side} · {s.name}</button>
+                ))}
+              </div>
+            </section>
+          )}
         </Modal>
       )}
 
-      {view?.type === 'strat' && (
-        <Modal title={view.item.name} onClose={() => setView(null)} footer={<>
-          <span className="muted small" style={{ marginRight: 'auto', alignSelf: 'center' }}>{view.item.author ? `добавил ${view.item.author}` : ''}</span>
-          <button className="btn danger" onClick={() => remove('strat', view.item)}>Удалить</button>
-          <button className="btn" onClick={() => setEdit({ type: 'strat', item: view.item })}>Редактировать</button>
-        </>}>
-          <div className="ltags"><SideTag side={view.item.side} /><span className="tag">{STRAT_KINDS[view.item.kind] || view.item.kind}</span></div>
-          <TimelineView timeline={view.item.timeline} lineupsById={byId} onOpenLineup={(l) => setView({ type: 'lineup', item: l })} />
-          {view.item.plan && <section><h3>План</h3><p className="pre">{view.item.plan}</p></section>}
-          {view.item.roles && <section><h3>Роли</h3><p className="pre">{view.item.roles}</p></section>}
-          {view.item.lineup_ids?.length > 0 && (
+      {top?.type === 'strat' && current && (
+        <Modal
+          title={current.name}
+          onClose={closeAll}
+          onBack={below ? back : undefined}
+          backLabel={backLabel}
+          footer={<>
+            <span className="muted small" style={{ marginRight: 'auto', alignSelf: 'center' }}>{current.author ? `добавил ${current.author}` : ''}</span>
+            <button className="btn danger" onClick={() => remove('strat', current)}>Удалить</button>
+            <button className="btn" onClick={() => setEdit({ type: 'strat', item: current })}>Редактировать</button>
+          </>}
+        >
+          <div className="ltags"><SideTag side={current.side} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
+          <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => open('lineup', l.id)} />
+          {current.plan && <section><h3>План</h3><p className="pre">{current.plan}</p></section>}
+          {current.roles && <section><h3>Роли</h3><p className="pre">{current.roles}</p></section>}
+          {current.lineup_ids?.length > 0 && (
             <section>
               <h3>Гранаты</h3>
-              <div className="chips" style={{ marginTop: 8 }}>
-                {view.item.lineup_ids.map((id) => byId[id] ? (
-                  <button key={id} className="chip" onClick={() => setView({ type: 'lineup', item: byId[id] })}>
-                    {NADES[byId[id].nade]?.label} · {byId[id].title}
+              <div className="gl">
+                {current.lineup_ids.map((id) => byId[id] ? (
+                  <button key={id} className="card glc" onClick={() => open('lineup', id)}>
+                    {mediaUrl(mediaBase, byId[id].aim_img || byId[id].result_img) && <img src={mediaUrl(mediaBase, byId[id].aim_img || byId[id].result_img)} alt="" loading="lazy" />}
+                    <span><NadeTag nade={byId[id].nade} /> {byId[id].title}</span>
                   </button>
                 ) : null)}
               </div>
             </section>
           )}
-          {view.item.image && <Shot base={mediaBase} path={view.item.image} label="Схема" />}
-          <Video base={mediaBase} path={view.item.video} />
+          {current.image && <Shot base={mediaBase} path={current.image} label="Схема" />}
+          <Video base={mediaBase} path={current.video} />
+        </Modal>
+      )}
+
+      {radar && (
+        <Modal title={`Радар · ${map.name}`} onClose={() => setRadar(false)}>
+          <img src={`/maps/${map.id}-radar.webp`} alt={`Радар ${map.name}`} style={{ width: '100%', maxWidth: 720, justifySelf: 'center', background: '#0b0e12', borderRadius: 12 }} />
         </Modal>
       )}
 
@@ -181,13 +282,22 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
       )}
 
       <style>{`
+        .hero{position:relative;background:linear-gradient(90deg,rgba(13,16,21,.95) 0%,rgba(13,16,21,.6) 55%,rgba(13,16,21,.25) 100%),var(--img) center/cover;border-bottom:1px solid var(--line)}
+        .hero-in{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:clamp(22px,4vw,44px);padding-bottom:clamp(18px,3vw,30px)}
+        .hero-ic{width:56px;height:56px;object-fit:contain}
+        .hero h1{font-size:clamp(34px,6vw,56px);text-shadow:0 2px 12px rgba(0,0,0,.6)}
+        .hero-st{color:#d4dae3;font-weight:600}
         .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+        .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+        .seg button{appearance:none;border:0;background:transparent;color:var(--mute);font:600 15px var(--f-body);padding:8px 16px;border-radius:9px;cursor:pointer;min-height:40px}
+        .seg button b{margin-left:4px;color:inherit;opacity:.7}
+        .seg button.on{background:var(--ink);color:var(--bg)}
+        .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
         .fch[style]{display:inline-flex;align-items:center;gap:6px}.fdot{width:9px;height:9px;border-radius:50%;background:var(--cc)}
         .fch[style].on{background:var(--cc);border-color:var(--cc);color:#0d1015}.fch[style].on .fdot{background:#0d1015}
-        .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
-        .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-        .lcard,.scard{appearance:none;text-align:left;color:inherit;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;transition:border-color .15s}
-        .lcard:hover,.scard:hover{border-color:var(--t)}
+        .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+        .lcard,.scard{appearance:none;text-align:left;color:inherit;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;transition:border-color .15s,transform .15s;border-top:3px solid var(--nc)}
+        .lcard:hover,.scard:hover{border-color:var(--nc);transform:translateY(-1px)}
         .lcard img,.noimg{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#0b0e12}
         .noimg{display:grid;place-items:center;color:var(--mute);font-size:13px}
         .lbody{padding:12px 14px 14px;display:grid;gap:6px}
@@ -196,7 +306,15 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
         .scard{padding:16px;gap:8px}
         .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0;white-space:pre-line}
         .pre{white-space:pre-wrap;margin:6px 0 0}
+        .empty .btn{margin-left:8px}
+        .pn{display:flex;align-items:center;gap:2px}.pn .btn{font-size:22px;padding:0 12px}
+        .gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:8px}
+        .glc{appearance:none;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0;display:grid}
+        .glc:hover{border-color:var(--t)}
+        .glc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+        .glc span{padding:8px 10px;font-size:14px;font-weight:600;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+        @media(max-width:600px){.hero-ic{width:40px;height:40px}.pn .muted{display:none}}
       `}</style>
-    </main>
+    </>
   );
 }

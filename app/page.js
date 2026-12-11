@@ -18,7 +18,6 @@ export default async function Home() {
     <>
       <TopBar nick={who?.nick} />
       <main className="wrap" style={{ padding: '32px 0 60px' }}>
-        <img src="/logo.png" alt="DNK Game Hub" style={{ width: 'min(300px, 70vw)', height: 'auto', display: 'block', marginBottom: 22 }} />
         <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap' }}>
           <h1 style={{ flex: 1 }}>Карты</h1>
           <Link href="/opponents" className="btn">Соперники →</Link>
@@ -29,7 +28,8 @@ export default async function Home() {
         {dbErr && <p className="err">База не отвечает: {dbErr.message}</p>}
         <div className="maps">
           {MAPS.map((m) => (
-            <Link key={m.id} href={`/map/${m.id}`} className="mapcard" style={{ '--c': m.color }}>
+            <Link key={m.id} href={`/map/${m.id}`} className="mapcard" style={{ '--c': m.color, '--img': `url(/maps/${m.id}.webp)` }}>
+              <img className="mapic" src={`/maps/${m.id}-icon.png`} alt="" />
               <span className="mapname">{m.name}</span>
               <span className="mapstats">
                 <b>{count(l.data, m.id)}</b> раскидок · <b>{count(s.data, m.id)}</b> страт
@@ -39,12 +39,12 @@ export default async function Home() {
         </div>
       </main>
       <style>{`
-        .maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
-        .mapcard{position:relative;min-height:150px;border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;
-          background:linear-gradient(160deg,color-mix(in srgb,var(--c) 55%,#0d1015) 0%,#121720 75%);border:1px solid var(--line);overflow:hidden;transition:transform .15s}
-        .mapcard::before{content:'';position:absolute;inset:-30% -10% auto auto;width:160px;height:160px;border-radius:50%;border:18px solid color-mix(in srgb,var(--c) 40%,transparent);opacity:.5}
+        .maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+        .mapcard{position:relative;aspect-ratio:16/10;border-radius:14px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;
+          background:linear-gradient(180deg,rgba(10,12,16,.05) 30%,rgba(10,12,16,.92) 100%),var(--img) center/cover,#151a22;border:1px solid var(--line);overflow:hidden;transition:transform .15s,border-color .15s}
         .mapcard:hover{transform:translateY(-2px);border-color:var(--c)}
-        .mapname{font-family:var(--f-head);font-weight:700;font-size:32px;position:relative}
+        .mapic{position:absolute;top:12px;left:12px;width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+        .mapname{font-family:var(--f-head);font-weight:700;font-size:32px;position:relative;text-shadow:0 2px 10px rgba(0,0,0,.7)}
         .mapstats{color:#c3cbd6;font-size:14px;position:relative}
       `}</style>
     </>
