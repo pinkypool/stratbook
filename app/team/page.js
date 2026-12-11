@@ -5,12 +5,11 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Состав — DNK' };
 
 const PLAYERS = [
-  { id: 'pinky', nick: 'pinky', photo: null },
+  { id: 'pinky', nick: 'pinky', photo: '/team/pinky.webp' },
   { id: 'coolez', nick: 'CoolezW', photo: '/team/coolez.webp' },
   { id: 't1er0', nick: 't1er0_s', photo: '/team/t1er0.webp' },
   { id: 'jtski', nick: 'jtski557', photo: '/team/jtski.webp' },
   { id: 'syr1n', nick: 'syr1n', photo: '/team/syr1n.webp' },
-  { id: 'dethera', nick: 'dethera', photo: '/team/dethera.webp' },
 ];
 
 export default async function Team() {
@@ -44,8 +43,9 @@ export default async function Team() {
         .t-card{border-radius:14px;overflow:hidden;background:#151a22;border:1px solid var(--line);
           animation:tin .5s ease both;animation-delay:var(--d);transition:transform .2s,border-color .2s}
         .t-card:hover{transform:translateY(-4px);border-color:var(--t)}
-        .t-ph{aspect-ratio:3/4;background:linear-gradient(180deg,#f4f5f7,#d9dde3);overflow:hidden}
-        .t-ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+        .t-card:hover .t-ph{background:radial-gradient(ellipse at 50% 38%,#3a2a1c 0%,#1b1712 62%,#10141a 100%)}
+        .t-ph{aspect-ratio:3/4;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#2a323e 0%,#161b23 62%,#10141a 100%)}
+        .t-ph img{width:100%;height:100%;object-fit:cover;object-position:top;display:block;transition:transform .3s;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}
         .t-card:hover .t-ph img{transform:scale(1.04)}
         .t-none{height:100%;display:grid;place-items:center;color:#8a93a0;font-weight:700}
         .t-name{padding:12px 14px;background:#0b0e12;border-top:3px solid var(--t)}
