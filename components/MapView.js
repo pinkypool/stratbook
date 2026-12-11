@@ -8,7 +8,8 @@ import StratForm from './StratForm';
 import { Shot, Video, VideoLink } from './Media';
 import { TimelineView, Nick } from './Timeline';
 import RadarView from './RadarView';
-import { NADES, SIDES, STRAT_KINDS, ECONOMY, sortTimeline, whoList } from '@/lib/constants';
+import RadarEditor from './RadarEditor';
+import { NADES, SIDES, STRAT_KINDS, ECONOMY, ROSTER, sortTimeline, whoList } from '@/lib/constants';
 
 const sortTimelineIds = (st) => sortTimeline(st.timeline).map((x) => x.lineup_id).filter(Boolean);
 import { mediaUrl } from '@/lib/upload';
@@ -37,6 +38,8 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const [stack, setStack] = useState([]); // [{type:'lineup'|'strat', id}]
   const [edit, setEdit] = useState(null);
   const [radar, setRadar] = useState(false);
+  const [draw, setDraw] = useState(null); // {strat, value} — рисуем схему прямо из просмотра
+  const [drawBusy, setDrawBusy] = useState(false);
   const [openN, setOpenN] = useState([]); // раскрытые гранаты в страте
   const toggleN = (id) => setOpenN((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
 
@@ -275,8 +278,19 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           </>}
         >
           <div className="ltags"><SideTag side={current.side} /><EcoTag eco={current.economy} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
-          {(Object.keys(current.radar?.players || {}).length > 0 || (current.radar?.nades || []).length > 0) && (
-            <section><h3 style={{ marginBottom: 8 }}>Схема</h3><RadarView map={map.id} radar={current.radar} /></section>
+          {(Object.keys(current.radar?.players || {}).length > 0 || (current.radar?.nades || []).length > 0) ? (
+            <section>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <h3 style={{ flex: 1 }}>Схема на радаре</h3>
+                <button className="btn ghost small" onClick={() => setDraw({ strat: current, value: current.radar })}>Изменить схему</button>
+              </div>
+              <RadarView map={map.id} radar={current.radar} />
+            </section>
+          ) : (
+            <button className="radar-cta" onClick={() => setDraw({ strat: current, value: {} })} style={{ '--img': `url(/maps/${map.id}-radar.webp)` }}>
+              <span className="rc-img" />
+              <span><b>Нарисовать схему на радаре</b><br /><span className="muted small">кто куда идёт и куда летят гранаты — команда увидит анимацию</span></span>
+            </button>
           )}
           <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => { setOpenN((o) => (o.includes(l.id) ? o : [...o, l.id])); setTimeout(() => document.getElementById(`sn-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} />
           {current.plan && <section><h3>План</h3><p className="pre">{current.plan}</p></section>}
@@ -319,6 +333,25 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           )}
           {current.image && <Shot base={mediaBase} path={current.image} label="Схема" />}
           <Video base={mediaBase} path={current.video} />
+        </Modal>
+      )}
+
+      {draw && (
+        <Modal title={`Схема · ${draw.strat.name}`} onClose={() => setDraw(null)}
+          footer={<>
+            <button className="btn ghost" onClick={() => setDraw(null)}>Отмена</button>
+            <button className="btn pri" disabled={drawBusy} onClick={async () => {
+              setDrawBusy(true);
+              const r = await fetch(`/api/strats/${draw.strat.id}`, {
+                method: 'PUT', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ ...draw.strat, radar: draw.value }),
+              });
+              setDrawBusy(false);
+              if (r.ok) { setDraw(null); router.refresh(); }
+            }}>{drawBusy ? 'Сохраняю…' : 'Сохранить схему'}</button>
+          </>}>
+          <RadarEditor map={map.id} value={draw.value} onChange={(v) => setDraw((d) => ({ ...d, value: v }))}
+            people={[...new Set([...ROSTER, ...nicks])]} />
         </Modal>
       )}
 
@@ -367,6 +400,9 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
         .glc:hover{border-color:var(--t)}
         .glc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
         .glc span{padding:8px 10px;font-size:14px;font-weight:600;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+        .radar-cta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:14px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--panel2)}
+        .radar-cta:hover{border-color:var(--t)}.radar-cta:focus-visible{outline:2px solid var(--ct)}
+        .rc-img{width:84px;height:84px;flex:none;border-radius:8px;background:#0b0e12 var(--img) center/contain no-repeat}
         .sn{display:grid;gap:8px}
         .snl{border:1px solid var(--line);border-left:4px solid var(--nc);border-radius:10px;background:var(--panel2);scroll-margin-top:80px;overflow:hidden}
         .snh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;cursor:pointer}
