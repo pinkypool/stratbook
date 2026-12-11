@@ -4,11 +4,37 @@ import Link from 'next/link';
 import { NADES, STRAT_KINDS, sortTimeline } from '@/lib/constants';
 import { mediaUrl } from '@/lib/upload';
 
+function NadeBlock({ l, mediaBase, withShots, who }) {
+  return (
+    <div className="pblock pnade">
+      <h3><span className="pd" style={{ background: NADES[l.nade]?.color }} />{NADES[l.nade]?.label}: {l.title}
+        {l.throw_type && <span className="pk">{l.throw_type}</span>}
+        {who?.length > 0 && <span className="pk">кидает: {who.join(', ')}</span>}</h3>
+      {withShots ? (
+        <div className="pshots">
+          {[['pos_img', 'pos_note', 'Где встать'], ['aim_img', 'aim_note', 'Куда целиться'], ['result_img', 'result_note', 'Результат']].map(([img, note, lab]) => (
+            <figure key={img}>
+              {l[img] ? <img src={mediaUrl(mediaBase, l[img])} alt={lab} /> : <div className="pno">—</div>}
+              <figcaption><b>{lab}</b>{l[note] ? `: ${l[note]}` : ''}</figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <p className="small" style={{ margin: 0 }}>
+          {[l.pos_note && `Встать: ${l.pos_note}`, l.aim_note && `Цель: ${l.aim_note}`, l.result_note && `Итог: ${l.result_note}`].filter(Boolean).join(' · ')}
+        </p>
+      )}
+      {l.description && <p className="pre">{l.description}</p>}
+    </div>
+  );
+}
+
 // Версия для печати на A4 / сохранения в PDF (Ctrl+P → «Сохранить как PDF»)
 export default function PrintBook({ map, lineups, strats, mediaBase }) {
   const [side, setSide] = useState('all');
   const [withStrats, setWithStrats] = useState(true);
   const [withNades, setWithNades] = useState(true);
+  const [withAll, setWithAll] = useState(false);
   const [withShots, setWithShots] = useState(true);
   const okSide = (s) => side === 'all' || s === side || s === 'ANY';
   const S = strats.filter((s) => okSide(s.side));
@@ -27,7 +53,8 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
           ))}
         </div>
         <label className="ck"><input type="checkbox" checked={withStrats} onChange={(e) => setWithStrats(e.target.checked)} /> Стратки</label>
-        <label className="ck"><input type="checkbox" checked={withNades} onChange={(e) => setWithNades(e.target.checked)} /> Гранаты</label>
+        <label className="ck"><input type="checkbox" checked={withNades} onChange={(e) => setWithNades(e.target.checked)} /> Гранаты под стратами</label>
+        <label className="ck"><input type="checkbox" checked={withAll} onChange={(e) => setWithAll(e.target.checked)} /> Все гранаты отдельно</label>
         <label className="ck"><input type="checkbox" checked={withShots} onChange={(e) => setWithShots(e.target.checked)} /> Скрины</label>
         <span style={{ flex: 1 }} />
         <button className="btn pri" onClick={() => window.print()}>Печать / сохранить PDF</button>
@@ -70,6 +97,20 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
                     )}
                     {s.plan && <p className="pre">{s.plan}</p>}
                     {s.roles && <p className="pre"><b>Роли:</b> {s.roles}</p>}
+                    {withNades && (() => {
+                      const ids = [...new Set([...tl.map((x) => x.lineup_id).filter(Boolean), ...(s.lineup_ids || [])])];
+                      const ns = ids.map((id) => byId[id]).filter(Boolean);
+                      if (!ns.length) return null;
+                      return (
+                        <div className="psn">
+                          <div className="psn-h">Гранаты этой страты</div>
+                          {ns.map((l) => (
+                            <NadeBlock key={l.id} l={l} mediaBase={mediaBase} withShots={withShots}
+                              who={[...new Set(tl.filter((x) => x.lineup_id === l.id && x.who).map((x) => x.who))]} />
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -77,33 +118,13 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
           );
         })}
 
-        {withNades && sides.map((sd) => {
+        {(withAll || !withStrats) && sides.map((sd) => {
           const list = L.filter((l) => l.side === sd || (sd === sides[0] && l.side === 'ANY'));
           if (!list.length) return null;
           return (
-            <section key={`n${sd}`}>
-              <h2 className={`ps ps-${sd}`}>{sd} · гранаты</h2>
-              {list.map((l) => (
-                <div key={l.id} className="pblock pnade">
-                  <h3><span className="pd" style={{ background: NADES[l.nade]?.color }} />{NADES[l.nade]?.label}: {l.title}
-                    {l.throw_type && <span className="pk">{l.throw_type}</span>}</h3>
-                  {withShots ? (
-                    <div className="pshots">
-                      {[['pos_img', 'pos_note', 'Где встать'], ['aim_img', 'aim_note', 'Куда целиться'], ['result_img', 'result_note', 'Результат']].map(([img, note, lab]) => (
-                        <figure key={img}>
-                          {l[img] ? <img src={mediaUrl(mediaBase, l[img])} alt={lab} /> : <div className="pno">—</div>}
-                          <figcaption><b>{lab}</b>{l[note] ? `: ${l[note]}` : ''}</figcaption>
-                        </figure>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="small">
-                      {[l.pos_note && `Встать: ${l.pos_note}`, l.aim_note && `Цель: ${l.aim_note}`, l.result_note && `Итог: ${l.result_note}`].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-                  {l.description && <p className="pre">{l.description}</p>}
-                </div>
-              ))}
+            <section key={`n${sd}`} className="pall">
+              <h2 className={`ps ps-${sd}`}>{sd} · все гранаты карты</h2>
+              {list.map((l) => <NadeBlock key={l.id} l={l} mediaBase={mediaBase} withShots={withShots} />)}
             </section>
           );
         })}
@@ -121,7 +142,12 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
         .pmeta{color:#555}
         .ps{font-size:17pt;margin:22px 0 10px;padding:4px 10px;border-radius:4px;color:#fff}
         .ps-T{background:#d9701a}.ps-CT{background:#2f78c4}
-        .pblock{break-inside:avoid;border:1px solid #ccc;border-radius:6px;padding:10px 12px;margin-bottom:10px}
+        .pblock{border:1px solid #ccc;border-radius:6px;padding:10px 12px;margin-bottom:10px}
+        .pnade{break-inside:avoid}
+        .psn{margin-top:8px;padding-top:6px;border-top:1px dashed #bbb}
+        .psn-h{font-weight:700;font-size:10pt;color:#555;margin-bottom:6px}
+        .psn .pnade{border-color:#ddd;background:#fafafa}
+        .pall{break-before:page}
         .pblock h3{font-size:13pt;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .pk{font:600 9.5pt var(--f-body);color:#444;border:1px solid #bbb;border-radius:4px;padding:1px 6px}
         .pd{width:11px;height:11px;border-radius:50%;border:1px solid #888;display:inline-block}
@@ -141,6 +167,7 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
           .pb{padding:0}
           .sheet{max-width:none;padding:0;border-radius:0}
           .ps{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+          .psn .pnade{background:#fff}
           .pd{-webkit-print-color-adjust:exact;print-color-adjust:exact}
         }
         @media(max-width:600px){.sheet{padding:18px 14px}.pshots{grid-template-columns:minmax(0,1fr)}}
