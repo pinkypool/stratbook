@@ -7,7 +7,7 @@ import LineupForm from './LineupForm';
 import StratForm from './StratForm';
 import { Shot, Video, VideoLink } from './Media';
 import { TimelineView, Nick } from './Timeline';
-import { NADES, SIDES, STRAT_KINDS, ECONOMY, sortTimeline } from '@/lib/constants';
+import { NADES, SIDES, STRAT_KINDS, ECONOMY, sortTimeline, whoList } from '@/lib/constants';
 
 const sortTimelineIds = (st) => sortTimeline(st.timeline).map((x) => x.lineup_id).filter(Boolean);
 import { mediaUrl } from '@/lib/upload';
@@ -47,7 +47,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const stratById = useMemo(() => Object.fromEntries(strats.map((s) => [s.id, s])), [strats]);
   const nicks = useMemo(() => {
     const set = new Set();
-    strats.forEach((s) => (s.timeline || []).forEach((x) => x.who && set.add(x.who)));
+    strats.forEach((s) => (s.timeline || []).forEach((x) => whoList(x).forEach((w) => set.add(w))));
     lineups.forEach((l) => l.author && set.add(l.author));
     set.delete('player'); set.delete('гость');
     return [...set].sort();
@@ -60,7 +60,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
     (nade === 'all' || l.nade === nade) &&
     match(l.title, l.pos_note, l.aim_note, l.result_note, l.description, l.tags, l.throw_type));
   const shownS = strats.filter((s) => (side === 'all' || s.side === side) && (eco === 'all' || (s.economy || 'buy') === eco) &&
-    match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${x.who || ''} ${x.action || ''}`)));
+    match(s.name, s.plan, s.roles, (s.timeline || []).map((x) => `${whoList(x).join(' ')} ${x.action || ''}`)));
   const filtered = side !== 'all' || nade !== 'all' || eco !== 'all' || ql;
   const reset = () => { setSide('all'); setNade('all'); setEco('all'); setQ(''); };
 
@@ -94,7 +94,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
     const ids = [...sortTimelineIds(st), ...(st.lineup_ids || [])];
     return [...new Set(ids)].map((id) => byId[id]).filter(Boolean);
   };
-  const whoThrows = (st, lid) => [...new Set((st.timeline || []).filter((x) => x.lineup_id === lid && x.who).map((x) => x.who))];
+  const whoThrows = (st, lid) => [...new Set((st.timeline || []).filter((x) => x.lineup_id === lid).flatMap(whoList))];
   const usedIn = (lid) => strats.filter((s) => (s.lineup_ids || []).includes(lid) || (s.timeline || []).some((x) => x.lineup_id === lid));
 
   async function remove(type, item) {
@@ -206,7 +206,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
                   {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}</div>
                 <h3>{s.name}</h3>
                 {(s.timeline || []).length > 0 && (
-                  <div className="ltags">{[...new Set(s.timeline.map((x) => x.who).filter(Boolean))].map((w) => <Nick key={w} who={w} />)}</div>
+                  <div className="ltags">{[...new Set(s.timeline.flatMap(whoList))].map((w) => <Nick key={w} who={w} />)}</div>
                 )}
                 {s.plan && <p className="muted small clamp">{s.plan}</p>}
               </button>

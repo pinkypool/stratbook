@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { NADES, STRAT_KINDS, ECONOMY, sortTimeline } from '@/lib/constants';
+import { NADES, STRAT_KINDS, ECONOMY, sortTimeline, whoList } from '@/lib/constants';
 import { mediaUrl } from '@/lib/upload';
 
 function NadeBlock({ l, mediaBase, withShots, who }) {
@@ -87,8 +87,8 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
                         <tbody>
                           {tl.map((x, i) => (
                             <tr key={i}>
-                              <td className="pt">{x.t || '—'}</td>
-                              <td><b>{x.who || 'все'}</b></td>
+                              <td className="pt">{i > 0 && x.g && tl[i - 1].g === x.g ? '' : (x.t || '—')}</td>
+                              <td><b>{whoList(x).join(', ') || 'все'}</b></td>
                               <td>{x.action}</td>
                               <td>{x.lineup_id && byId[x.lineup_id] ? `${NADES[byId[x.lineup_id].nade]?.label}: ${byId[x.lineup_id].title}` : ''}</td>
                             </tr>
@@ -107,7 +107,7 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
                           <div className="psn-h">Гранаты этой страты</div>
                           {ns.map((l) => (
                             <NadeBlock key={l.id} l={l} mediaBase={mediaBase} withShots={withShots}
-                              who={[...new Set(tl.filter((x) => x.lineup_id === l.id && x.who).map((x) => x.who))]} />
+                              who={[...new Set(tl.filter((x) => x.lineup_id === l.id).flatMap(whoList))]} />
                           ))}
                         </div>
                       );
