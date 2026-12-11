@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }) {
   const { map } = await params;
-  return { title: `${mapById(map)?.name || map} — стратбук DNK (печать)` };
+  return { title: `${mapById(map)?.name || map} — DNK Stratbook (print)` };
 }
 
 export default async function PrintPage({ params }) {

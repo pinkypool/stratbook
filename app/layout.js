@@ -5,7 +5,7 @@ const head = Rajdhani({ subsets: ['latin'], weight: ['600', '700'], variable: '-
 const body = Inter({ subsets: ['latin', 'cyrillic'], variable: '--f-body' });
 
 export const metadata = {
-  title: 'DNK — стратбук',
+  title: 'DNK Stratbook',
   description: 'Стратбук команды DNK: раскидки гранат и стратки по картам',
 };
 

@@ -27,7 +27,7 @@ function LoginForm() {
   return (
     <form onSubmit={submit} className="card" style={{ padding: 24, display: 'grid', gap: 14, width: 'min(420px,100%)' }}>
       <img src="/logo.png" alt="DNK Game Hub" style={{ width: 'min(260px, 80%)', height: 'auto', justifySelf: 'center', margin: '6px 0 4px' }} />
-      <p className="muted" style={{ margin: 0, textAlign: 'center' }}>Стратбук команды DNK. Выбери ник и введи код команды.</p>
+      <p className="muted" style={{ margin: 0, textAlign: 'center' }}>DNK Stratbook — выбери ник и введи код команды.</p>
       <label className="f">Ник
         <select value={nick} onChange={(e) => setNick(e.target.value)} required>
           <option value="" disabled>— выбери себя —</option>
