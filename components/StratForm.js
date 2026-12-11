@@ -2,16 +2,20 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { NADES, STRAT_KINDS, SIDE_OPTS, ECONOMY } from '@/lib/constants';
+import { NADES, STRAT_KINDS, SIDE_OPTS, ECONOMY, ROSTER } from '@/lib/constants';
 import ChipPick from './ChipPick';
 import { TimelineEditor } from './Timeline';
+import RadarEditor from './RadarEditor';
+import { RadarStatic } from './RadarView';
 
 export default function StratForm({ map, base, lineups, nicks = [], initial, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
-    map: map.id, side: 'T', kind: 'execute', economy: 'buy', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null, timeline: [],
+    map: map.id, side: 'T', kind: 'execute', economy: 'buy', name: '', plan: '', roles: '', lineup_ids: [], video: null, image: null, timeline: [], radar: {},
     ...(initial || {}),
   }));
   const [q, setQ] = useState('');
+  const [radarOpen, setRadarOpen] = useState(false);
+  const hasRadar = Object.keys(f.radar?.players || {}).length > 0 || (f.radar?.nades || []).length > 0;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v?.target ? v.target.value : v }));
@@ -51,6 +55,23 @@ export default function StratForm({ map, base, lineups, nicks = [], initial, onC
       <ChipPick label="Сторона" options={SIDE_OPTS} value={f.side} onChange={set('side')} />
       <ChipPick label="Раунд" options={Object.entries(ECONOMY).map(([k, v]) => ({ value: k, label: v.label, color: v.color }))} value={f.economy || 'buy'} onChange={set('economy')} />
       <ChipPick label="Тип" options={Object.entries(STRAT_KINDS).map(([k, v]) => ({ value: k, label: v }))} value={f.kind} onChange={set('kind')} />
+      <div className="rad-row">
+        {hasRadar && <div className="rad-prev" onClick={() => setRadarOpen(true)}><RadarStatic map={map.id} radar={f.radar} /></div>}
+        <div style={{ display: 'grid', gap: 6, alignContent: 'center' }}>
+          <div className="muted small">Схема на радаре: кто куда идёт и куда летят гранаты — команда увидит анимацию.</div>
+          <button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={() => setRadarOpen(true)}>{hasRadar ? 'Изменить схему на радаре' : 'Нарисовать на радаре'}</button>
+        </div>
+      </div>
+      <style>{`.rad-row{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;align-items:center}
+        .rad-row:not(:has(.rad-prev)){grid-template-columns:minmax(0,1fr)}
+        .rad-prev{cursor:pointer;border-radius:8px;overflow:hidden}`}</style>
+      {radarOpen && (
+        <Modal title={`Схема · ${map.name}`} onClose={() => setRadarOpen(false)}
+          footer={<button className="btn pri" onClick={() => setRadarOpen(false)}>Готово</button>}>
+          <RadarEditor map={map.id} value={f.radar} onChange={(v) => setF((p) => ({ ...p, radar: v }))}
+            people={[...new Set([...ROSTER, ...nicks.filter((n) => n !== 'гость')])]} />
+        </Modal>
+      )}
       <TimelineEditor
         value={f.timeline}
         onChange={(v) => setF((p) => ({ ...p, timeline: v }))}

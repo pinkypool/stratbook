@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { NADES, STRAT_KINDS, ECONOMY, sortTimeline, whoList } from '@/lib/constants';
 import { mediaUrl } from '@/lib/upload';
+import { RadarStatic } from './RadarView';
 
 function NadeBlock({ l, mediaBase, withShots, who, num }) {
   return (
@@ -91,7 +92,12 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
                       <span className="pst-tags">{ECONOMY[s.economy || 'buy']?.label} · {STRAT_KINDS[s.kind] || s.kind}</span>
                     </div>
                     <div className="pst-b">
-                      {s.plan && <div className="psec"><div className="psec-h">План</div><p className="pre">{s.plan}</p></div>}
+                      {(Object.keys(s.radar?.players || {}).length > 0 || (s.radar?.nades || []).length > 0) ? (
+                        <div className="prad">
+                          <div className="prad-img"><RadarStatic map={map.id} radar={s.radar} /></div>
+                          {s.plan && <div className="psec"><div className="psec-h">План</div><p className="pre">{s.plan}</p></div>}
+                        </div>
+                      ) : s.plan && <div className="psec"><div className="psec-h">План</div><p className="pre">{s.plan}</p></div>}
                       {tl.length > 0 && (
                         <div className="psec">
                           <div className="psec-h">Тайминги</div>
@@ -167,6 +173,8 @@ export default function PrintBook({ map, lineups, strats, mediaBase }) {
         .pst-name{font-weight:800;font-size:16pt;flex:1}
         .pst-tags{font-size:10pt;font-weight:600;opacity:.95}
         .pst-b{padding:10px 12px;display:grid;gap:12px}
+        .prad{display:grid;grid-template-columns:62% minmax(0,1fr);gap:12px;align-items:start;break-inside:avoid}
+        .prad-img svg{border-radius:6px}
         .psec{display:grid;gap:6px}
         .psec-h{font-weight:800;font-size:10pt;text-transform:none;color:#333;border-bottom:1.5px solid #333;padding-bottom:2px}
         .ptl tr.pstep td{border-top:1.5px solid #888}

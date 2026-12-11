@@ -7,6 +7,7 @@ import LineupForm from './LineupForm';
 import StratForm from './StratForm';
 import { Shot, Video, VideoLink } from './Media';
 import { TimelineView, Nick } from './Timeline';
+import RadarView from './RadarView';
 import { NADES, SIDES, STRAT_KINDS, ECONOMY, sortTimeline, whoList } from '@/lib/constants';
 
 const sortTimelineIds = (st) => sortTimeline(st.timeline).map((x) => x.lineup_id).filter(Boolean);
@@ -206,7 +207,8 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
             {shownS.map((s) => (
               <button key={s.id} className="card scard" style={{ '--nc': SIDE_C[s.side] }} onClick={() => setStack([{ type: 'strat', id: s.id }])}>
                 <div className="ltags"><SideTag side={s.side} /><EcoTag eco={s.economy} /><span className="tag">{STRAT_KINDS[s.kind] || s.kind}</span>
-                  {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}</div>
+                  {s.lineup_ids?.length > 0 && <span className="tag">{s.lineup_ids.length} гранат</span>}
+                  {Object.keys(s.radar?.players || {}).length > 0 && <span className="tag">схема</span>}</div>
                 <h3>{s.name}</h3>
                 {(s.timeline || []).length > 0 && (
                   <div className="ltags">{[...new Set(s.timeline.flatMap(whoList))].map((w) => <Nick key={w} who={w} />)}</div>
@@ -273,6 +275,9 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           </>}
         >
           <div className="ltags"><SideTag side={current.side} /><EcoTag eco={current.economy} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
+          {(Object.keys(current.radar?.players || {}).length > 0 || (current.radar?.nades || []).length > 0) && (
+            <section><h3 style={{ marginBottom: 8 }}>Схема</h3><RadarView map={map.id} radar={current.radar} /></section>
+          )}
           <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => { setOpenN((o) => (o.includes(l.id) ? o : [...o, l.id])); setTimeout(() => document.getElementById(`sn-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} />
           {current.plan && <section><h3>План</h3><p className="pre">{current.plan}</p></section>}
           {current.roles && <section><h3>Роли</h3><p className="pre">{current.roles}</p></section>}
