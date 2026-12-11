@@ -4,9 +4,9 @@ import { useRouter } from 'next/navigation';
 import Modal from './Modal';
 import OpponentForm from './OpponentForm';
 import MoveForm from './MoveForm';
-import { EditOverview, EditPool, EditMatch } from './OppEditors';
+import { EditOverview, EditPool, EditMatch, EditPositions } from './OppEditors';
 import { Shot, Video } from './Media';
-import { MAPS, MOVE_KINDS, SIDES, POOL_STATUS, THREAT, mapById, mapRecord } from '@/lib/constants';
+import { MAPS, MOVE_KINDS, POOL_STATUS, mapById, mapRecord } from '@/lib/constants';
 
 const mapName = (id) => (id === 'any' ? 'Любая карта' : mapById(id)?.name || id);
 const RES = { W: { t: 'W', c: '#7fcf6a' }, L: { t: 'L', c: '#ff5a5a' }, D: { t: 'D', c: '#8d98a8' } };
@@ -31,6 +31,41 @@ function Block({ title, children, empty, accent }) {
   );
 }
 
+function StratCard({ x, onOpen }) {
+  const ct = x.side === 'CT';
+  return (
+    <button className={`card mcard mc-${ct ? 'CT' : 'T'}`} onClick={() => onOpen(x)}>
+      <div className="ltags">
+        <span className={`tag side-${ct ? 'CT' : 'T'}`}>их {ct ? 'CT' : 'T'}</span>
+        <span className="tag">{MOVE_KINDS[x.kind] || x.kind}</span>
+        {(x.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
+        {x.video && <span className="tag">▶</span>}
+      </div>
+      <h3>{x.title}</h3>
+      {x.when_text && <div className="muted small">{x.when_text}</div>}
+      {x.what && <div className="small clamp2">{x.what}</div>}
+      {x.counter && <div className={`small cnt cnt-${ct ? 'CT' : 'T'}`}><b>{ct ? '⚔ Как ломать:' : '🛡 Как дефать:'}</b> {x.counter}</div>}
+    </button>
+  );
+}
+
+function TwoSides({ list, onOpen, onAdd }) {
+  const T = list.filter((x) => x.side !== 'CT');
+  const C = list.filter((x) => x.side === 'CT');
+  return (
+    <div className="two">
+      <div className="col">
+        <div className="col-h side-T">Их T → мы дефаем <button className="btn ghost small" onClick={() => onAdd('T')}>+ страта</button></div>
+        {T.length ? T.map((x) => <StratCard key={x.id} x={x} onOpen={onOpen} />) : <div className="muted small">пока нет</div>}
+      </div>
+      <div className="col">
+        <div className="col-h side-CT">Их CT → мы ломаем <button className="btn ghost small" onClick={() => onAdd('CT')}>+ страта</button></div>
+        {C.length ? C.map((x) => <StratCard key={x.id} x={x} onOpen={onOpen} />) : <div className="muted small">пока нет</div>}
+      </div>
+    </div>
+  );
+}
+
 export default function OpponentView({ opp, moves, error, mediaBase }) {
   const router = useRouter();
   const p = opp.profile || {};
@@ -38,18 +73,17 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
   const rec = mapRecord(matches);
   const [tab, setTab] = useState('overview');
   const [map, setMap] = useState('all');
-  const [side, setSide] = useState('all');
   const [player, setPlayer] = useState('all');
   const [view, setView] = useState(null);
+  const [pmap, setPmap] = useState(null);
   const [edit, setEdit] = useState(null); // {type, item?, index?}
 
   useEffect(() => { try { const t = sessionStorage.getItem(`otab:${opp.id}`); if (t) setTab(t); } catch {} }, [opp.id]);
   const pickTab = (t) => { setTab(t); try { sessionStorage.setItem(`otab:${opp.id}`, t); } catch {} };
-  const goMoves = (patch) => { setMap(patch.map ?? 'all'); setPlayer(patch.player ?? 'all'); setSide('all'); pickTab('moves'); };
+  const goMoves = (patch) => { setMap(patch.map ?? 'all'); setPlayer(patch.player ?? 'all'); pickTab('moves'); };
 
   const shown = moves.filter((x) =>
     (map === 'all' || x.map === map || x.map === 'any') &&
-    (side === 'all' || x.side === side || x.side === 'ANY') &&
     (player === 'all' || (x.players || []).includes(player)));
   const groups = {};
   shown.forEach((x) => { (groups[x.map] ||= []).push(x); });
@@ -107,7 +141,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
       </section>
 
       <div className="seg otabs" role="tablist">
-        {[['overview', 'Обзор'], ['maps', 'Карты и вето'], ['moves', `Мувы ${moves.length}`], ['matches', `Матчи ${matches.length}`]].map(([k, t]) => (
+        {[['overview', 'Обзор'], ['maps', 'Карты и вето'], ['moves', `Их страты ${moves.length}`], ['matches', `Матчи ${matches.length}`]].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{t}</button>
         ))}
       </div>
@@ -137,12 +171,10 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
             {(opp.players || []).length === 0 ? <div className="empty">Состав не указан.</div> : (
               <div className="roster">
                 {opp.players.map((pl) => (
-                  <button key={pl.nick} className="card pl" style={{ '--tc': THREAT[pl.threat]?.color || 'var(--line)' }} onClick={() => goMoves({ player: pl.nick })} title="Показать мувы игрока">
+                  <button key={pl.nick} className="card pl" onClick={() => goMoves({ player: pl.nick })} title="Показать страты с этим игроком">
                     <div className="pl-h"><b>{pl.nick}</b>{pl.role && <span className="tag">{pl.role}</span>}</div>
-                    {pl.threat && <span className="small" style={{ color: THREAT[pl.threat].color, fontWeight: 700 }}>{THREAT[pl.threat].label}</span>}
-                    {(pl.pos_t || pl.pos_ct) && <div className="small"><span className="side-T">T:</span> {pl.pos_t || '—'} · <span className="side-CT">CT:</span> {pl.pos_ct || '—'}</div>}
                     {pl.notes && <div className="muted small">{pl.notes}</div>}
-                    <span className="small muted">{movesBy((x) => (x.players || []).includes(pl.nick))} мувов →</span>
+                    <span className="small muted">{movesBy((x) => (x.players || []).includes(pl.nick))} страт →</span>
                   </button>
                 ))}
               </div>
@@ -154,24 +186,63 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
 
       {tab === 'maps' && (
         <div className="ov">
-          <div className="ov-act"><button className="btn pri" onClick={() => setEdit({ type: 'pool' })}>Редактировать карты и вето</button></div>
+          <div className="ov-act"><button className="btn pri" onClick={() => setEdit({ type: 'pool' })}>Пики / баны и вето</button></div>
           <div className="pool">
             {MAPS.map((m) => {
               const st = POOL_STATUS[statusOf(m.id)];
               const r = rec[m.id];
               const n = movesBy((x) => x.map === m.id);
               return (
-                <button key={m.id} className="poolc" style={{ '--img': `url(/maps/${m.id}.webp)`, '--sc': st.color }} onClick={() => goMoves({ map: m.id })} title="Мувы на этой карте">
+                <button key={m.id} className={`poolc${pmap === m.id ? ' sel' : ''}`} style={{ '--img': `url(/maps/${m.id}.webp)`, '--sc': st.color }} onClick={() => setPmap(pmap === m.id ? null : m.id)} aria-pressed={pmap === m.id}>
                   <span className="pst">{st.label}</span>
                   <span className="pname">{m.name}</span>
                   <span className="pmeta">
-                    {r ? <><b style={{ color: '#7fcf6a' }}>{r.w}W</b> <b style={{ color: '#ff8080' }}>{r.l}L</b> · {Math.round((r.w / (r.w + r.l)) * 100)}%</> : 'нет матчей'} · {n} мувов
+                    {r ? <><b style={{ color: '#7fcf6a' }}>{r.w}W</b> <b style={{ color: '#ff8080' }}>{r.l}L</b> · {Math.round((r.w / (r.w + r.l)) * 100)}%</> : 'нет матчей'} · {n} страт
                   </span>
                   {p.map_pool?.[m.id]?.notes && <span className="pnote">{p.map_pool[m.id].notes}</span>}
                 </button>
               );
             })}
           </div>
+          {pmap && (() => {
+            const m = mapById(pmap);
+            const mp = p.map_pool?.[pmap] || {};
+            const list = moves.filter((x) => x.map === pmap || x.map === 'any');
+            const players = opp.players || [];
+            return (
+              <section className="card mdet">
+                <div className="md-h" style={{ '--img': `url(/maps/${pmap}.webp)` }}>
+                  <h2>{m.name}</h2>
+                  <span className="pst2" style={{ background: POOL_STATUS[mp.status || 'unknown'].color }}>{POOL_STATUS[mp.status || 'unknown'].label}</span>
+                  <span style={{ flex: 1 }} />
+                  <button className="btn" onClick={() => setEdit({ type: 'pos', map: pmap })}>Позиции и статус</button>
+                </div>
+                {mp.notes && <p className="pre" style={{ padding: '0 16px' }}>{mp.notes}</p>}
+                <div style={{ padding: '0 16px' }}>
+                  <h3 style={{ margin: '6px 0 8px' }}>Позиции игроков</h3>
+                  {players.length === 0 ? <div className="muted small">Добавь состав соперника.</div> : (
+                    <table className="ptab">
+                      <thead><tr><th>Игрок</th><th className="side-T">За T</th><th className="side-CT">За CT</th></tr></thead>
+                      <tbody>
+                        {players.map((pl) => (
+                          <tr key={pl.nick}>
+                            <td><b>{pl.nick}</b>{pl.role ? <span className="muted small"> · {pl.role}</span> : ''}</td>
+                            <td>{mp.positions?.[pl.nick]?.t || <span className="muted">—</span>}</td>
+                            <td>{mp.positions?.[pl.nick]?.ct || <span className="muted">—</span>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                <div style={{ padding: '4px 16px 16px' }}>
+                  <h3 style={{ margin: '10px 0 8px' }}>Их страты на {m.name}</h3>
+                  <TwoSides list={list} onOpen={setView} onAdd={(sd) => setEdit({ type: 'move', item: null, defaults: { map: pmap, side: sd } })} />
+                </div>
+              </section>
+            );
+          })()}
+          {!pmap && <p className="muted small">Нажми на карту — откроются позиции их игроков и их страты за T и CT.</p>}
           <Block title="Вето" empty="Как они обычно банят и пикают в BO1 / BO3.">{p.veto_notes}</Block>
           <p className="muted small">W/L считается автоматически по вкладке «Матчи».</p>
         </div>
@@ -186,35 +257,16 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
                 <button key={m.id} className={`chip${map === m.id ? ' on' : ''}`} onClick={() => setMap(m.id)}>{m.name}</button>
               ))}
             </div>
-            <div className="chips">
-              {['all', 'T', 'CT'].map((s) => (
-                <button key={s} className={`chip fch${side === s ? ' on' : ''}`} style={s === 'all' ? undefined : { '--cc': s === 'T' ? '#ff8a1f' : '#5ea8f0' }} onClick={() => setSide(s)}>{s === 'all' ? 'T + CT' : s}</button>
-              ))}
-            </div>
             <span style={{ flex: 1 }} />
-            <button className="btn pri" onClick={() => setEdit({ type: 'move', item: null })}>+ Мув</button>
+            <button className="btn pri" onClick={() => setEdit({ type: 'move', item: null })}>+ Их страта</button>
           </div>
-          {player !== 'all' && <p className="small">Мувы игрока <b>{player}</b> · <button className="btn ghost small" onClick={() => setPlayer('all')}>показать всех</button></p>}
+          {player !== 'all' && <p className="small">Страты с игроком <b>{player}</b> · <button className="btn ghost small" onClick={() => setPlayer('all')}>показать всех</button></p>}
           {order.length === 0 ? (
-            <div className="empty">{moves.length ? 'Ничего по фильтрам.' : 'Мувов пока нет — запиши, что они делают: дефолты, выходы, привычки игроков.'}</div>
+            <div className="empty">{moves.length ? 'Ничего по фильтрам.' : 'Страт соперника пока нет — запиши, что они делают за T и CT и как это дефать.'}</div>
           ) : order.map((k) => (
             <section key={k} style={{ marginBottom: 26 }}>
               <h2 style={{ marginBottom: 10 }}>{mapName(k)}</h2>
-              <div className="mgrid">
-                {groups[k].map((x) => (
-                  <button key={x.id} className="card mcard" onClick={() => setView(x)}>
-                    <div className="ltags">
-                      <span className={`tag side-${x.side}`}>{SIDES[x.side] || x.side}</span>
-                      <span className="tag">{MOVE_KINDS[x.kind] || x.kind}</span>
-                      {(x.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
-                      {x.video && <span className="tag">▶</span>}
-                    </div>
-                    <h3>{x.title}</h3>
-                    {x.when_text && <div className="muted small">{x.when_text}</div>}
-                    {x.counter && <div className="small cnt"><b>Контра:</b> {x.counter}</div>}
-                  </button>
-                ))}
-              </div>
+              <TwoSides list={groups[k]} onOpen={setView} onAdd={(sd) => setEdit({ type: 'move', item: null, defaults: { map: k, side: sd } })} />
             </section>
           ))}
         </>
@@ -254,13 +306,13 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
         </>}>
           <div className="ltags">
             <span className="tag">{mapName(view.map)}</span>
-            <span className={`tag side-${view.side}`}>{SIDES[view.side] || view.side}</span>
+            <span className={`tag side-${view.side === 'CT' ? 'CT' : 'T'}`}>их {view.side === 'CT' ? 'CT' : 'T'}</span>
             <span className="tag">{MOVE_KINDS[view.kind] || view.kind}</span>
             {(view.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
           </div>
           {view.when_text && <div><b>Когда:</b> {view.when_text}</div>}
-          {view.what && <section><h3>Как играют</h3><p className="pre">{view.what}</p></section>}
-          {view.counter && <section className="cbox"><h3>Как контрить</h3><p className="pre">{view.counter}</p></section>}
+          {view.what && <section><h3>{view.side === 'CT' ? 'Их расстановка' : 'Что делают'}</h3><p className="pre">{view.what}</p></section>}
+          {view.counter && <section className="cbox"><h3>{view.side === 'CT' ? '⚔ Как ломать (мы за T)' : '🛡 Как дефать (мы за CT)'}</h3><p className="pre">{view.counter}</p></section>}
           {view.image && <Shot base={mediaBase} path={view.image} label="Скрин" />}
           <Video base={mediaBase} path={view.video} />
         </Modal>
@@ -269,10 +321,11 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
       {edit?.type === 'opp' && <OpponentForm initial={opp} onClose={() => setEdit(null)} onSaved={done} />}
       {edit?.type === 'overview' && <EditOverview opp={opp} onClose={() => setEdit(null)} onSaved={done} />}
       {edit?.type === 'pool' && <EditPool opp={opp} onClose={() => setEdit(null)} onSaved={done} />}
+      {edit?.type === 'pos' && <EditPositions opp={opp} mapId={edit.map} onClose={() => setEdit(null)} onSaved={done} />}
       {edit?.type === 'match' && <EditMatch opp={opp} index={edit.index} onClose={() => setEdit(null)} onSaved={done} />}
       {edit?.type === 'move' && (
         <MoveForm opp={opp} base={mediaBase} initial={edit.item}
-          defaults={{ map: map === 'all' ? 'any' : map, side: side === 'all' ? 'T' : side, players: player === 'all' ? [] : [player] }}
+          defaults={edit.defaults || { map: map === 'all' ? 'any' : map, side: 'T', players: player === 'all' ? [] : [player] }}
           onClose={() => setEdit(null)} onSaved={done} />
       )}
 
@@ -308,13 +361,28 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
         .pst{position:absolute;top:10px;left:10px;background:var(--sc);color:#0d1015;font-weight:800;font-size:12px;padding:3px 8px;border-radius:6px}
         .pname{font:700 26px var(--f-head);text-shadow:0 2px 8px rgba(0,0,0,.7)}
         .pmeta{font-size:13px;color:#d4dae3}.pnote{font-size:13px;color:#e8ecf1}
+        .poolc.sel{outline:3px solid var(--sc);outline-offset:2px}
+        .mdet{overflow:hidden;display:grid;gap:8px}
+        .md-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 16px;background:linear-gradient(90deg,rgba(13,16,21,.95),rgba(13,16,21,.4)),var(--img) center/cover}
+        .md-h h2{font-size:32px}
+        .pst2{color:#0d1015;font-weight:800;font-size:13px;padding:4px 10px;border-radius:6px}
+        .ptab{width:100%;border-collapse:collapse}
+        .ptab th{text-align:left;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+        .ptab td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+        .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .col{display:grid;gap:10px;align-content:start}
+        .col-h{font:700 17px var(--f-head);display:flex;align-items:center;gap:8px;justify-content:space-between}
+        .mc-T{border-top:3px solid var(--t)}.mc-CT{border-top:3px solid var(--ct)}
+        .clamp2{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+        .cnt-T{border-left-color:var(--ct)}.cnt-CT{border-left-color:var(--t)}
+        @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
         .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
         .fch[style]{display:inline-flex;align-items:center;gap:6px}.fch[style].on{background:var(--cc);border-color:var(--cc);color:#0d1015}
         .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
         .mcard{appearance:none;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:16px;display:grid;gap:8px;align-content:start}
         .mcard:hover{border-color:var(--t)}
         .ltags{display:flex;flex-wrap:wrap;gap:6px}
-        .cnt{border-left:3px solid var(--ct);padding-left:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        .cnt{border-left:3px solid var(--ct);padding-left:8px;white-space:pre-line}
         .cbox{border-left:3px solid var(--ct);padding-left:12px}
         .pre{white-space:pre-wrap;margin:0}
         .mlist{display:grid;gap:8px}

@@ -69,12 +69,12 @@ export function EditOverview({ opp, onClose, onSaved }) {
 
 export function EditPool({ opp, onClose, onSaved }) {
   const p = opp.profile || {};
-  const [pool, setPool] = useState(() => Object.fromEntries(MAPS.map((m) => [m.id, { status: p.map_pool?.[m.id]?.status || 'unknown', notes: p.map_pool?.[m.id]?.notes || '' }])));
+  const [pool, setPool] = useState(() => Object.fromEntries(MAPS.map((m) => [m.id, { ...(p.map_pool?.[m.id] || {}), status: p.map_pool?.[m.id]?.status || 'unknown', notes: p.map_pool?.[m.id]?.notes || '' }])));
   const [veto, setVeto] = useState(p.veto_notes || '');
   const { busy, err, save } = useSave(opp, onSaved);
   const opts = Object.entries(POOL_STATUS).map(([k, v]) => ({ value: k, label: v.label, color: v.color }));
   return (
-    <Modal title="Карты и вето" onClose={onClose} footer={<Foot busy={busy} err={err} onClose={onClose} onSave={() => save({ profile: { map_pool: pool, veto_notes: veto } })} />}>
+    <Modal title="Пики / баны и вето" onClose={onClose} footer={<Foot busy={busy} err={err} onClose={onClose} onSave={() => save({ profile: { map_pool: pool, veto_notes: veto } })} />}>
       {MAPS.map((m) => (
         <div key={m.id} className="pe-row">
           <div className="pe-map" style={{ '--img': `url(/maps/${m.id}.webp)` }}><b>{m.name}</b></div>
@@ -129,6 +129,46 @@ export function EditMatch({ opp, index, onClose, onSaved }) {
       </div>
       <label className="f">Ссылка (матч на FACEIT / HLTV / демка)<input value={m.link || ''} onChange={set('link')} placeholder="https://…" /></label>
       <label className="f">Что заметили<textarea value={m.notes || ''} onChange={set('notes')} placeholder="Проиграли пистолетку за T и сразу форсили, за CT много стаков на A" /></label>
+    </Modal>
+  );
+}
+
+export function EditPositions({ opp, mapId, onClose, onSaved }) {
+  const p = opp.profile || {};
+  const cur = p.map_pool?.[mapId] || {};
+  const nicks = (opp.players || []).map((x) => x.nick);
+  const [pos, setPos] = useState(() => Object.fromEntries(nicks.map((n) => [n, { t: cur.positions?.[n]?.t || '', ct: cur.positions?.[n]?.ct || '' }])));
+  const [notes, setNotes] = useState(cur.notes || '');
+  const [status, setStatus] = useState(cur.status || 'unknown');
+  const { busy, err, save } = useSave(opp, onSaved);
+  const m = MAPS.find((x) => x.id === mapId);
+  const set = (n, k, v) => setPos((x) => ({ ...x, [n]: { ...x[n], [k]: v } }));
+  function submit() {
+    const pool = { ...(p.map_pool || {}) };
+    pool[mapId] = { ...cur, status, notes, positions: pos };
+    save({ profile: { map_pool: pool } });
+  }
+  return (
+    <Modal title={`${m?.name}: позиции и статус`} onClose={onClose} footer={<Foot busy={busy} err={err} onClose={onClose} onSave={submit} />}>
+      <ChipPick label="Пик / бан" options={Object.entries(POOL_STATUS).map(([k, v]) => ({ value: k, label: v.label, color: v.color }))} value={status} onChange={setStatus} />
+      {nicks.length === 0 ? (
+        <p className="muted">Сначала добавь игроков соперника («Состав и название»).</p>
+      ) : (
+        <div className="pos-ed">
+          <div className="pos-h"><span>Игрок</span><span className="side-T">Позиция за T</span><span className="side-CT">Позиция за CT</span></div>
+          {nicks.map((n) => (
+            <div key={n} className="pos-r">
+              <b>{n}</b>
+              <input value={pos[n]?.t || ''} onChange={(e) => set(n, 't', e.target.value)} placeholder="лёрк B / энтри A" aria-label={`${n} за T`} />
+              <input value={pos[n]?.ct || ''} onChange={(e) => set(n, 'ct', e.target.value)} placeholder="якорь A / AWP мид" aria-label={`${n} за CT`} />
+            </div>
+          ))}
+        </div>
+      )}
+      <label className="f">Заметка по карте<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="За CT часто меняют расстановку после 3 раундов…" /></label>
+      <style>{`.pos-ed{display:grid;gap:6px}.pos-h,.pos-r{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+        .pos-h span{font-size:13px;font-weight:700}
+        @media(max-width:600px){.pos-h{display:none}.pos-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:8px;border-bottom:1px solid var(--line)}.pos-r b{grid-column:1/-1}}`}</style>
     </Modal>
   );
 }
