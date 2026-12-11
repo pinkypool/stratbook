@@ -7,7 +7,9 @@ import LineupForm from './LineupForm';
 import StratForm from './StratForm';
 import { Shot, Video } from './Media';
 import { TimelineView, Nick } from './Timeline';
-import { NADES, SIDES, STRAT_KINDS } from '@/lib/constants';
+import { NADES, SIDES, STRAT_KINDS, sortTimeline } from '@/lib/constants';
+
+const sortTimelineIds = (st) => sortTimeline(st.timeline).map((x) => x.lineup_id).filter(Boolean);
 import { mediaUrl } from '@/lib/upload';
 
 function NadeTag({ nade }) {
@@ -21,7 +23,7 @@ const SIDE_C = { T: '#ff8a1f', CT: '#5ea8f0' };
 
 export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const router = useRouter();
-  const [tab, setTab] = useState('lineups');
+  const [tab, setTab] = useState('strats');
   const [side, setSide] = useState('all');
   const [nade, setNade] = useState('all');
   const [q, setQ] = useState('');
@@ -82,6 +84,12 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   });
 
   const backLabel = below ? (below.type === 'strat' ? `к страте` : 'к гранате') : undefined;
+  // гранаты страты: сначала по порядку таймингов, потом остальные отмеченные
+  const stratNades = (st) => {
+    const ids = [...sortTimelineIds(st), ...(st.lineup_ids || [])];
+    return [...new Set(ids)].map((id) => byId[id]).filter(Boolean);
+  };
+  const whoThrows = (st, lid) => [...new Set((st.timeline || []).filter((x) => x.lineup_id === lid && x.who).map((x) => x.who))];
   const usedIn = (lid) => strats.filter((s) => (s.lineup_ids || []).includes(lid) || (s.timeline || []).some((x) => x.lineup_id === lid));
 
   async function remove(type, item) {
@@ -114,8 +122,8 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
       <main className="wrap" style={{ padding: '18px 0 70px' }}>
         <div className="bar">
           <div className="seg" role="tablist">
-            <button role="tab" aria-selected={tab === 'lineups'} className={tab === 'lineups' ? 'on' : ''} onClick={() => pickTab('lineups')}>Раскидки <b>{lineups.length}</b></button>
             <button role="tab" aria-selected={tab === 'strats'} className={tab === 'strats' ? 'on' : ''} onClick={() => pickTab('strats')}>Стратки <b>{strats.length}</b></button>
+            <button role="tab" aria-selected={tab === 'lineups'} className={tab === 'lineups' ? 'on' : ''} onClick={() => pickTab('lineups')}>Все гранаты <b>{lineups.length}</b></button>
           </div>
           <span style={{ flex: 1 }} />
           <button className="btn pri" onClick={() => setEdit({ type: tab === 'lineups' ? 'lineup' : 'strat', item: null })}>
@@ -247,20 +255,31 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           </>}
         >
           <div className="ltags"><SideTag side={current.side} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
-          <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => open('lineup', l.id)} />
+          <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => document.getElementById(`sn-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
           {current.plan && <section><h3>План</h3><p className="pre">{current.plan}</p></section>}
           {current.roles && <section><h3>Роли</h3><p className="pre">{current.roles}</p></section>}
-          {current.lineup_ids?.length > 0 && (
-            <section>
-              <h3>Гранаты</h3>
-              <div className="gl">
-                {current.lineup_ids.map((id) => byId[id] ? (
-                  <button key={id} className="card glc" onClick={() => open('lineup', id)}>
-                    {mediaUrl(mediaBase, byId[id].aim_img || byId[id].result_img) && <img src={mediaUrl(mediaBase, byId[id].aim_img || byId[id].result_img)} alt="" loading="lazy" />}
-                    <span><NadeTag nade={byId[id].nade} /> {byId[id].title}</span>
-                  </button>
-                ) : null)}
-              </div>
+          {stratNades(current).length > 0 && (
+            <section className="sn">
+              <h3>Гранаты в этой страте · {stratNades(current).length}</h3>
+              {stratNades(current).map((l) => (
+                <article key={l.id} id={`sn-${l.id}`} className="snl" style={{ '--nc': NADES[l.nade]?.color }}>
+                  <div className="snh">
+                    <h4>{l.title}</h4>
+                    <div className="ltags">
+                      <NadeTag nade={l.nade} /><SideTag side={l.side} />
+                      {l.throw_type && <span className="tag">{l.throw_type}</span>}
+                      {whoThrows(current, l.id).map((w) => <Nick key={w} who={w} />)}
+                    </div>
+                  </div>
+                  <div className="grid3">
+                    <Shot base={mediaBase} path={l.pos_img} label="Где встать" note={l.pos_note} />
+                    <Shot base={mediaBase} path={l.aim_img} label="Куда целиться" note={l.aim_note} />
+                    <Shot base={mediaBase} path={l.result_img} label="Результат" note={l.result_note} />
+                  </div>
+                  {l.description && <p className="pre small">{l.description}</p>}
+                  {l.video && <Video base={mediaBase} path={l.video} />}
+                </article>
+              ))}
             </section>
           )}
           {current.image && <Shot base={mediaBase} path={current.image} label="Схема" />}
@@ -313,6 +332,9 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
         .glc:hover{border-color:var(--t)}
         .glc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
         .glc span{padding:8px 10px;font-size:14px;font-weight:600;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+        .sn{display:grid;gap:14px}
+        .snl{border:1px solid var(--line);border-left:4px solid var(--nc);border-radius:12px;padding:14px;display:grid;gap:10px;background:var(--panel2);scroll-margin-top:80px}
+        .snh{display:grid;gap:6px}.snh h4{margin:0;font:700 19px var(--f-head)}
         @media(max-width:600px){.hero-ic{width:40px;height:40px}.pn .muted{display:none}}
       `}</style>
     </>
