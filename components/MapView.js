@@ -36,6 +36,8 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const [stack, setStack] = useState([]); // [{type:'lineup'|'strat', id}]
   const [edit, setEdit] = useState(null);
   const [radar, setRadar] = useState(false);
+  const [openN, setOpenN] = useState([]); // раскрытые гранаты в страте
+  const toggleN = (id) => setOpenN((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
 
   // запоминаем вкладку для карты
   useEffect(() => {
@@ -65,6 +67,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
   const reset = () => { setSide('all'); setNade('all'); setEco('all'); setQ(''); };
 
   const top = stack[stack.length - 1] || null;
+  useEffect(() => { setOpenN([]); }, [top?.id]);
   const below = stack[stack.length - 2] || null;
   const current = top ? (top.type === 'lineup' ? byId[top.id] : stratById[top.id]) : null;
   const open = (type, id) => setStack((s) => [...s, { type, id }]);
@@ -270,31 +273,43 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
           </>}
         >
           <div className="ltags"><SideTag side={current.side} /><EcoTag eco={current.economy} /><span className="tag">{STRAT_KINDS[current.kind] || current.kind}</span></div>
-          <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => document.getElementById(`sn-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+          <TimelineView timeline={current.timeline} lineupsById={byId} onOpenLineup={(l) => { setOpenN((o) => (o.includes(l.id) ? o : [...o, l.id])); setTimeout(() => document.getElementById(`sn-${l.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); }} />
           {current.plan && <section><h3>План</h3><p className="pre">{current.plan}</p></section>}
           {current.roles && <section><h3>Роли</h3><p className="pre">{current.roles}</p></section>}
           {stratNades(current).length > 0 && (
             <section className="sn">
-              <h3>Гранаты в этой страте · {stratNades(current).length}</h3>
-              {stratNades(current).map((l) => (
-                <article key={l.id} id={`sn-${l.id}`} className="snl" style={{ '--nc': NADES[l.nade]?.color }}>
-                  <div className="snh">
-                    <h4>{l.title}</h4>
-                    <div className="ltags">
-                      <NadeTag nade={l.nade} /><SideTag side={l.side} />
-                      {l.throw_type && <span className="tag">{l.throw_type}</span>}
-                      {whoThrows(current, l.id).map((w) => <Nick key={w} who={w} />)}
-                    </div>
-                  </div>
-                  <div className="grid3">
-                    <Shot base={mediaBase} path={l.pos_img} label="Где встать" note={l.pos_note} />
-                    <Shot base={mediaBase} path={l.aim_img} label="Куда целиться" note={l.aim_note} />
-                    <Shot base={mediaBase} path={l.result_img} label="Результат" note={l.result_note} />
-                  </div>
-                  {l.description && <p className="pre small">{l.description}</p>}
-                  {l.video && <VideoLink base={mediaBase} path={l.video} />}
-                </article>
-              ))}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <h3 style={{ flex: 1 }}>Гранаты в этой страте · {stratNades(current).length}</h3>
+                <button className="btn ghost small" onClick={() => setOpenN(openN.length ? [] : stratNades(current).map((l) => l.id))}>{openN.length ? 'Свернуть все' : 'Раскрыть все'}</button>
+              </div>
+              {stratNades(current).map((l) => {
+                const isOpen = openN.includes(l.id);
+                const thumb = mediaUrl(mediaBase, l.result_img || l.aim_img || l.pos_img);
+                return (
+                  <article key={l.id} id={`sn-${l.id}`} className={`snl${isOpen ? ' open' : ''}`} style={{ '--nc': NADES[l.nade]?.color }}>
+                    <button className="snh" onClick={() => toggleN(l.id)} aria-expanded={isOpen}>
+                      {thumb ? <img className="snthumb" src={thumb} alt="" loading="lazy" /> : <span className="snthumb" />}
+                      <span className="sntitle">
+                        <b>{l.title}</b>
+                        <span className="ltags"><NadeTag nade={l.nade} />{l.throw_type && <span className="tag">{l.throw_type}</span>}
+                          {whoThrows(current, l.id).map((w) => <Nick key={w} who={w} />)}</span>
+                      </span>
+                      <span className="snchev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                    </button>
+                    {isOpen && (
+                      <div className="snbody">
+                        <div className="grid3">
+                          <Shot base={mediaBase} path={l.pos_img} label="Где встать" note={l.pos_note} />
+                          <Shot base={mediaBase} path={l.aim_img} label="Куда целиться" note={l.aim_note} />
+                          <Shot base={mediaBase} path={l.result_img} label="Результат" note={l.result_note} />
+                        </div>
+                        {l.description && <p className="pre small">{l.description}</p>}
+                        {l.video && <VideoLink base={mediaBase} path={l.video} />}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </section>
           )}
           {current.image && <Shot base={mediaBase} path={current.image} label="Схема" />}
@@ -347,9 +362,15 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
         .glc:hover{border-color:var(--t)}
         .glc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
         .glc span{padding:8px 10px;font-size:14px;font-weight:600;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-        .sn{display:grid;gap:14px}
-        .snl{border:1px solid var(--line);border-left:4px solid var(--nc);border-radius:12px;padding:14px;display:grid;gap:10px;background:var(--panel2);scroll-margin-top:80px}
-        .snh{display:grid;gap:6px}.snh h4{margin:0;font:700 19px var(--f-head)}
+        .sn{display:grid;gap:8px}
+        .snl{border:1px solid var(--line);border-left:4px solid var(--nc);border-radius:10px;background:var(--panel2);scroll-margin-top:80px;overflow:hidden}
+        .snh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;cursor:pointer}
+        .snh:hover{background:rgba(255,255,255,.03)}.snh:focus-visible{outline:2px solid var(--ct);outline-offset:-2px}
+        .snthumb{width:72px;height:40px;object-fit:cover;border-radius:6px;background:#0b0e12;flex:none;display:block}
+        .sntitle{flex:1;display:grid;gap:4px;min-width:0}.sntitle b{font-size:15px}
+        .snchev{font-size:18px;color:var(--mute)}
+        .snbody{padding:4px 12px 14px;display:grid;gap:10px}
+        .btn.small{min-height:30px;font-size:13px;padding:0 10px}
         @media(max-width:600px){.hero-ic{width:40px;height:40px}.pn .muted{display:none}}
       `}</style>
     </>
