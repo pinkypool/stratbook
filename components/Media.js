@@ -54,3 +54,12 @@ export function Video({ base, path }) {
     <a className="btn" href={src} target="_blank" rel="noreferrer">▶ Открыть видео ({new URL(src).hostname})</a>
   );
 }
+
+// Просто ссылка на видео — без встроенного плеера (для гранат внутри страты)
+export function VideoLink({ base, path }) {
+  if (!path) return null;
+  const src = mediaUrl(base, path);
+  let host = 'видео';
+  try { host = /^https?:/.test(path) ? new URL(src).hostname.replace(/^www\./, '') : 'видео'; } catch {}
+  return <a className="btn ghost small" href={src} target="_blank" rel="noreferrer" style={{ justifySelf: 'start' }}>▶ Видео гранаты ({host})</a>;
+}

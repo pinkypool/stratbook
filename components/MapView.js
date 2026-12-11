@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Modal from './Modal';
 import LineupForm from './LineupForm';
 import StratForm from './StratForm';
-import { Shot, Video } from './Media';
+import { Shot, Video, VideoLink } from './Media';
 import { TimelineView, Nick } from './Timeline';
 import { NADES, SIDES, STRAT_KINDS, ECONOMY, sortTimeline } from '@/lib/constants';
 
@@ -292,7 +292,7 @@ export default function MapView({ map, lineups, strats, error, mediaBase }) {
                     <Shot base={mediaBase} path={l.result_img} label="Результат" note={l.result_note} />
                   </div>
                   {l.description && <p className="pre small">{l.description}</p>}
-                  {l.video && <Video base={mediaBase} path={l.video} />}
+                  {l.video && <VideoLink base={mediaBase} path={l.video} />}
                 </article>
               ))}
             </section>
