@@ -2,12 +2,12 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import Uploader from './Uploader';
-import { MAPS, MOVE_KINDS, SIDE_OPTS } from '@/lib/constants';
+import { MAPS, MOVE_KINDS, SIDE_OPTS, ECONOMY } from '@/lib/constants';
 import ChipPick from './ChipPick';
 
 export default function MoveForm({ opp, base, initial, defaults, onClose, onSaved }) {
   const [f, setF] = useState(() => ({
-    opponent_id: opp.id, map: 'any', side: 'T', kind: 'default', title: '', what: '', counter: '',
+    opponent_id: opp.id, map: 'any', side: 'T', kind: 'default', economy: 'buy', title: '', what: '', counter: '',
     when_text: '', players: [], video: null, image: null, ...(defaults || {}), ...(initial || {}),
   }));
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export default function MoveForm({ opp, base, initial, defaults, onClose, onSave
 
   return (
     <Modal
-      title={initial?.id ? 'Редактировать страту соперника' : `Страта ${opp.name}`}
+      title={initial?.id ? 'Их мув / раунд' : `Новый мув · ${opp.name}`}
       onClose={onClose}
       footer={<>
         {err && <span className="err" style={{ marginRight: 'auto', alignSelf: 'center' }}>{err}</span>}
@@ -38,11 +38,12 @@ export default function MoveForm({ opp, base, initial, defaults, onClose, onSave
         <button className="btn pri" onClick={save} disabled={busy || !f.title.trim()}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
       </>}
     >
-      <label className="f">Название их страты
+      <label className="f">Что делают (коротко)
         <input value={f.title} onChange={set('title')} placeholder={f.side === 'CT' ? 'Стак A 3 игрока после проигранного раунда' : 'Сплит B через мид и ап'} autoFocus />
       </label>
       <ChipPick label="Карта" options={[{ value: 'any', label: 'Любая' }, ...MAPS.map((m) => ({ value: m.id, label: m.name, color: m.color }))]} value={f.map} onChange={set('map')} />
       <ChipPick label="Они играют за" options={SIDE_OPTS} value={f.side === 'ANY' ? 'T' : f.side} onChange={set('side')} />
+      <ChipPick label="Раунд" options={Object.entries(ECONOMY).map(([k, v]) => ({ value: k, label: v.label, color: v.color }))} value={f.economy || 'buy'} onChange={set('economy')} />
       <ChipPick label="Тип" options={Object.entries(MOVE_KINDS).map(([k, v]) => ({ value: k, label: v }))} value={f.kind} onChange={set('kind')} />
       {(opp.players || []).length > 0 && (
         <div style={{ display: 'grid', gap: 6 }}>
@@ -62,7 +63,7 @@ export default function MoveForm({ opp, base, initial, defaults, onClose, onSave
       <label className="f">{f.side === 'CT' ? 'Их расстановка / что делают за CT' : 'Что делают за T: выход, тайминги, утилита'}
         <textarea value={f.what || ''} onChange={set('what')} placeholder={f.side === 'CT' ? '2 на A, 1 мид с AWP, 2 на B; на 1:30 ротация с B…' : '1:40 смок CT и стейрс, 1:35 флешки над A, заходят 4 через рамп…'} />
       </label>
-      <label className="f" style={{ borderLeft: '3px solid var(--ct)', paddingLeft: 10 }}>{f.side === 'CT' ? '⚔ Как ломать (мы за T)' : '🛡 Как дефать (мы за CT)'}
+      <label className="f" style={{ borderLeft: '3px solid var(--ct)', paddingLeft: 10 }}>{f.side === 'CT' ? '⚔ Наш ответ: как ломать (мы за T)' : '🛡 Наш ответ: как дефать (мы за CT)'}
         <textarea value={f.counter || ''} onChange={set('counter')} placeholder={f.side === 'CT' ? 'Идём на B — там двое; дефолт с поздним выходом…' : 'Стакаем B 3 игрока, молик на выход апсов на 1:40…'} />
       </label>
       <div className="grid2">

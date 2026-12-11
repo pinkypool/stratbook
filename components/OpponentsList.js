@@ -17,7 +17,7 @@ export default function OpponentsList({ opponents, counts, error }) {
       <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', marginBottom: 20 }}>
         <div style={{ flex: 1 }}>
           <h1>Соперники</h1>
-          <p className="muted" style={{ margin: '6px 0 0' }}>Состав, роли и что они делают на каждой карте — и как это контрить.</p>
+          <p className="muted" style={{ margin: '6px 0 0' }}>Состав и роли, позиции на картах, пики и баны, их мувы — и наш ответ.</p>
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Команда или ник" style={{ maxWidth: 240 }} />
         <button className="btn pri" onClick={() => setAdding(true)}>+ Соперник</button>
@@ -32,11 +32,7 @@ export default function OpponentsList({ opponents, counts, error }) {
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                 <h3>{o.name}</h3>{o.tag && <span className="tag">{o.tag}</span>}
               </div>
-              <div className="muted small">{(o.players || []).map((p) => p.nick).join(' · ') || 'состав не указан'}</div>
-              {o.profile?.next_match?.date && (
-                <div className="small"><span className="muted">Матч:</span> <b>{o.profile.next_match.date.split('-').reverse().join('.')}</b>
-                  {o.profile.next_match.format ? ` · ${o.profile.next_match.format.toUpperCase()}` : ''}</div>
-              )}
+              <div className="muted small">{(o.players || []).map((p) => p.role ? `${p.nick} (${p.role})` : p.nick).join(' · ') || 'состав не указан'}</div>
               {(() => {
                 const pool = o.profile?.map_pool || {};
                 const pb = MAPS.filter((m) => pool[m.id]?.status === 'permaban').map((m) => m.name);
@@ -46,7 +42,7 @@ export default function OpponentsList({ opponents, counts, error }) {
                     {pk.length > 0 && <><span style={{ color: '#7fcf6a' }}>пик:</span> {pk.join(', ')}</>}</div>
                 ) : null;
               })()}
-              <div className="small"><b>{counts[o.id] || 0}</b> <span className="muted">мувов</span> · <b>{(o.profile?.matches || []).length}</b> <span className="muted">матчей</span></div>
+              <div className="small"><b>{counts[o.id] || 0}</b> <span className="muted">мувов записано</span></div>
             </Link>
           ))}
         </div>
