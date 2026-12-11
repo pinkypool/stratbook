@@ -6,14 +6,15 @@ import OpponentForm from './OpponentForm';
 import MoveForm from './MoveForm';
 import { EditPlan, EditPool, EditPositions } from './OppEditors';
 import { Shot, Video } from './Media';
-import { MAPS, MOVE_KINDS, POOL_STATUS, ECONOMY, mapById } from '@/lib/constants';
+import { MAPS, POOL_STATUS, OPP_ROUNDS, mapById } from '@/lib/constants';
 
 const mapName = (id) => (id === 'any' ? 'Любая карта' : mapById(id)?.name || id);
-const ECO_ORDER = Object.keys(ECONOMY);
+const ECO_ORDER = Object.keys(OPP_ROUNDS);
 
 function EcoTag({ eco }) {
-  const e = ECONOMY[eco || 'buy'];
-  return <span className="tag"><span className="dot" style={{ background: e.color }} />{e.label}</span>;
+  const e = OPP_ROUNDS[eco] || OPP_ROUNDS.custom;
+  if (eco === 'custom' || !OPP_ROUNDS[eco]) return null;
+  return <span className="tag rtag" style={{ '--rc': e.color }}><span className="dot" style={{ background: e.color }} />{e.label}</span>;
 }
 
 function MoveCard({ x, onOpen }) {
@@ -22,12 +23,10 @@ function MoveCard({ x, onOpen }) {
     <button className={`card mcard mc-${ct ? 'CT' : 'T'}`} onClick={() => onOpen(x)}>
       <div className="ltags">
         <EcoTag eco={x.economy} />
-        <span className="tag">{MOVE_KINDS[x.kind] || x.kind}</span>
-        {(x.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
-        {x.video && <span className="tag">▶</span>}
+        {x.map === 'any' && <span className="tag">любая карта</span>}
+        {(x.video || x.image) && <span className="tag">📎</span>}
       </div>
       <h3>{x.title}</h3>
-      {x.when_text && <div className="muted small">{x.when_text}</div>}
       {x.what && <div className="small clamp2">{x.what}</div>}
       <div className={`small ans ans-${ct ? 'CT' : 'T'}`}>
         <b>{ct ? '⚔ Как ломать:' : '🛡 Как дефать:'}</b> {x.counter || <span className="muted">ещё не придумали</span>}
@@ -44,12 +43,12 @@ function TwoSides({ list, onOpen, onAdd }) {
     <div className="two">
       <div className="col">
         <div className="col-h"><span className="side-T">Они за T</span> <span className="muted small">→ мы дефаем</span>
-          <button className="btn ghost small" onClick={() => onAdd('T')}>+ мув</button></div>
+          <button className="btn ghost small" onClick={() => onAdd('T')}>+ раунд</button></div>
         {T.length ? T.map((x) => <MoveCard key={x.id} x={x} onOpen={onOpen} />) : <div className="muted small">пока нет</div>}
       </div>
       <div className="col">
         <div className="col-h"><span className="side-CT">Они за CT</span> <span className="muted small">→ мы ломаем</span>
-          <button className="btn ghost small" onClick={() => onAdd('CT')}>+ мув</button></div>
+          <button className="btn ghost small" onClick={() => onAdd('CT')}>+ раунд</button></div>
         {C.length ? C.map((x) => <MoveCard key={x.id} x={x} onOpen={onOpen} />) : <div className="muted small">пока нет</div>}
       </div>
     </div>
@@ -80,7 +79,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
   const theirPicks = byStatus('comfort', 'pick');
   const count = (id) => moves.filter((x) => x.map === id).length;
 
-  const shownMoves = moves.filter((x) => (fmap === 'all' || x.map === fmap || x.map === 'any') && (feco === 'all' || (x.economy || 'buy') === feco));
+  const shownMoves = moves.filter((x) => (fmap === 'all' || x.map === fmap || x.map === 'any') && (feco === 'all' || (OPP_ROUNDS[x.economy] ? x.economy : 'custom') === feco));
   const groups = {};
   shownMoves.forEach((x) => { (groups[x.map] ||= []).push(x); });
   const order = ['any', ...MAPS.map((m) => m.id)].filter((k) => groups[k]);
@@ -109,7 +108,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
       </section>
 
       <div className="seg otabs" role="tablist">
-        {[['overview', 'Обзор'], ['maps', 'Карты и позиции'], ['moves', `Их мувы и раунды ${moves.length}`]].map(([k, t]) => (
+        {[['overview', 'Обзор'], ['maps', 'Карты и позиции'], ['moves', `Их раунды и мувы ${moves.length}`]].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{t}</button>
         ))}
       </div>
@@ -214,15 +213,15 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
             </div>
             <div className="chips">
               <button className={`chip${feco === 'all' ? ' on' : ''}`} onClick={() => setFeco('all')}>Любой раунд</button>
-              {Object.entries(ECONOMY).map(([k, v]) => (
+              {Object.entries(OPP_ROUNDS).map(([k, v]) => (
                 <button key={k} className={`chip fch${feco === k ? ' on' : ''}`} style={{ '--cc': v.color }} onClick={() => setFeco(feco === k ? 'all' : k)}>{v.label}</button>
               ))}
             </div>
             <span style={{ flex: 1 }} />
-            <button className="btn pri" onClick={() => addMove(fmap === 'all' ? 'any' : fmap, 'T')}>+ Их мув</button>
+            <button className="btn pri" onClick={() => addMove(fmap === 'all' ? 'any' : fmap, 'T')}>+ Раунд / мув</button>
           </div>
           {order.length === 0 ? (
-            <div className="empty">{moves.length ? 'Ничего по фильтрам.' : 'Записывай их мувы и раунды по отдельности — и рядом наш ответ, как это дефать.'}</div>
+            <div className="empty">{moves.length ? 'Ничего по фильтрам.' : 'Выбери раунд (пистолетка, бай на бай, форс, эко) или назови свой — и запиши заметку и наш ответ.'}</div>
           ) : order.map((k) => (
             <section key={k} style={{ marginBottom: 26 }}>
               <h2 style={{ marginBottom: 10 }}>{mapName(k)}</h2>
@@ -242,11 +241,8 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
             <span className="tag">{mapName(view.map)}</span>
             <span className={`tag side-${view.side === 'CT' ? 'CT' : 'T'}`}>они за {view.side === 'CT' ? 'CT' : 'T'}</span>
             <EcoTag eco={view.economy} />
-            <span className="tag">{MOVE_KINDS[view.kind] || view.kind}</span>
-            {(view.players || []).map((n) => <span key={n} className="tag">{n}</span>)}
           </div>
-          {view.when_text && <div><b>Когда:</b> {view.when_text}</div>}
-          {view.what && <section><h3>{view.side === 'CT' ? 'Их расстановка' : 'Что делают'}</h3><p className="pre">{view.what}</p></section>}
+          {view.what && <section><h3>Заметка</h3><p className="pre">{view.what}</p></section>}
           <section className={`ansbox ans-${view.side === 'CT' ? 'CT' : 'T'}`}>
             <h3>{view.side === 'CT' ? '⚔ Наш ответ: как ломать (мы за T)' : '🛡 Наш ответ: как дефать (мы за CT)'}</h3>
             {view.counter ? <p className="pre">{view.counter}</p> : <p className="muted">Ещё не придумали — нажми «Редактировать».</p>}
@@ -314,8 +310,10 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
         .ans-T{border-color:var(--ct)}.ans-CT{border-color:var(--t)}
         .ansbox{border-left:4px solid;padding:10px 12px;border-radius:0 10px 10px 0;background:var(--panel2)}
         .ltags{display:flex;flex-wrap:wrap;gap:6px}
+        .rtag{color:var(--rc);background:color-mix(in srgb,var(--rc) 15%,transparent)}
         .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
         .fch[style].on{background:var(--cc);border-color:var(--cc);color:#0d1015}
+        .fch[style]:not(.on){border-color:color-mix(in srgb,var(--cc) 40%,var(--line))}
         .pre{white-space:pre-wrap;margin:0}
         .btn.small{min-height:30px;font-size:13px;padding:0 10px}
         @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
