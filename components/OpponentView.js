@@ -6,6 +6,7 @@ import OpponentForm from './OpponentForm';
 import MoveForm from './MoveForm';
 import { EditPlan, EditPool, EditPositions } from './OppEditors';
 import { Shot, Video } from './Media';
+import FaceitTab from './FaceitTab';
 import { MAPS, POOL_STATUS, OPP_ROUNDS, mapById } from '@/lib/constants';
 
 const mapName = (id) => (id === 'any' ? 'Любая карта' : mapById(id)?.name || id);
@@ -70,7 +71,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
   const [view, setView] = useState(null);
   const [edit, setEdit] = useState(null);
 
-  useEffect(() => { try { const t = sessionStorage.getItem(`otab:${opp.id}`); if (t && ['overview', 'maps', 'moves'].includes(t)) setTab(t); } catch {} }, [opp.id]);
+  useEffect(() => { try { const t = sessionStorage.getItem(`otab:${opp.id}`); if (t && ['overview', 'maps', 'moves', 'faceit'].includes(t)) setTab(t); } catch {} }, [opp.id]);
   const pickTab = (t) => { setTab(t); try { sessionStorage.setItem(`otab:${opp.id}`, t); } catch {} };
 
   const statusOf = (id) => p.map_pool?.[id]?.status || 'unknown';
@@ -108,7 +109,7 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
       </section>
 
       <div className="seg otabs" role="tablist">
-        {[['overview', 'Обзор'], ['maps', 'Карты и позиции'], ['moves', `Их раунды и мувы ${moves.length}`]].map(([k, t]) => (
+        {[['overview', 'Обзор'], ['maps', 'Карты и позиции'], ['moves', `Их раунды и мувы ${moves.length}`], ['faceit', 'FACEIT + ИИ']].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{t}</button>
         ))}
       </div>
@@ -230,6 +231,8 @@ export default function OpponentView({ opp, moves, error, mediaBase }) {
           ))}
         </>
       )}
+
+      {tab === 'faceit' && <FaceitTab opp={opp} />}
 
       {view && (
         <Modal title={view.title} onClose={() => setView(null)} footer={<>
